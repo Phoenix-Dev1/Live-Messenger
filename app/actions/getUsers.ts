@@ -1,9 +1,12 @@
+import { cache } from "react";
+
 import prisma from "@/app/libs/prismadb";
 import { userSelect } from "@/app/libs/selects";
 
 import getCurrentUser from "./getCurrentUser";
 
-const getUsers = async () => {
+/** Shared by the layout and the page within one request. */
+const getUsers = cache(async () => {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
@@ -15,6 +18,6 @@ const getUsers = async () => {
     where: { NOT: { id: currentUser.id } },
     select: userSelect,
   });
-};
+});
 
 export default getUsers;

@@ -1,8 +1,10 @@
-import EmptyState from "../components/EmptyState";
+import getConversations from "../actions/getConversations";
+import getUsers from "../actions/getUsers";
+import Welcome from "../components/welcome/Welcome";
 
-const Conversations = () => (
+const Conversations = async () => (
   <div className="hidden lg:block lg:pl-list h-full">
-    <EmptyState />
+    <Welcome conversations={await getConversations()} users={await getUsers()} />
   </div>
 );
 

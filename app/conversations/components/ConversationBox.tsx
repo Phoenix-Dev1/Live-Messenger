@@ -8,7 +8,7 @@ import AvatarGroup from "@/app/components/AvatarGroup";
 import LocalTime from "@/app/components/LocalTime";
 import { useCurrentUser } from "@/app/context/CurrentUserContext";
 import useOtherUser from "@/app/hooks/useOtherUser";
-import { previewText } from "@/app/libs/conversations";
+import { isUnread, previewText } from "@/app/libs/conversations";
 import { FullConversationType } from "@/app/types";
 
 interface ConversationBoxProps {
@@ -24,10 +24,7 @@ const ConversationBox: React.FC<ConversationBoxProps> = ({
   const otherUser = useOtherUser(data);
 
   const lastMessage = data.messages[0];
-  const isUnread =
-    !selected &&
-    !!lastMessage &&
-    !lastMessage.seen.some((user) => user.id === currentUser.id);
+  const unread = !selected && isUnread(data, currentUser.id);
 
   return (
     <Link
@@ -48,7 +45,7 @@ const ConversationBox: React.FC<ConversationBoxProps> = ({
           <p
             className={clsx(
               "truncate",
-              isUnread ? "font-bold" : "font-semibold",
+              unread ? "font-bold" : "font-semibold",
             )}
           >
             {data.name || otherUser?.name || "Deleted user"}
@@ -57,7 +54,7 @@ const ConversationBox: React.FC<ConversationBoxProps> = ({
             <span
               className={clsx(
                 "text-[13px] shrink-0",
-                isUnread ? "text-accent font-semibold" : "text-dim",
+                unread ? "text-accent font-semibold" : "text-dim",
               )}
             >
               <LocalTime date={lastMessage.createdAt} style="short" />
@@ -69,12 +66,12 @@ const ConversationBox: React.FC<ConversationBoxProps> = ({
             dir="auto"
             className={clsx(
               "truncate text-sm",
-              isUnread ? "font-semibold" : "text-dim",
+              unread ? "font-semibold" : "text-dim",
             )}
           >
             {previewText(lastMessage, currentUser.id)}
           </p>
-          {isUnread && (
+          {unread && (
             <span
               role="img"
               aria-label="Unread"

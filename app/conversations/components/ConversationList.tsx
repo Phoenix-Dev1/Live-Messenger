@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 
 import GroupAddIcon from "@/app/components/GroupAddIcon";
@@ -8,14 +8,8 @@ import IconButton from "@/app/components/IconButton";
 import ListPanel from "@/app/components/sidebar/ListPanel";
 import useConversation from "@/app/hooks/useConversation";
 import { useCurrentUser } from "@/app/context/CurrentUserContext";
-import useChannel from "@/app/hooks/useChannel";
-import { userChannel } from "@/app/libs/channels";
-import { applyUpdate } from "@/app/libs/conversations";
-import {
-  ConversationUpdate,
-  FullConversationType,
-  PublicUser,
-} from "@/app/types";
+import useLiveConversations from "@/app/hooks/useLiveConversations";
+import { FullConversationType, PublicUser } from "@/app/types";
 
 import ConversationBox from "./ConversationBox";
 import GroupChatModal from "./GroupChatModal";
@@ -30,7 +24,6 @@ const ConversationList: React.FC<ConversationListProps> = ({
   users,
 }) => {
   const currentUser = useCurrentUser();
-  const [items, setItems] = useState(initialItems);
   const [query, setQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -38,35 +31,8 @@ const ConversationList: React.FC<ConversationListProps> = ({
 
   const { conversationId, isOpen } = useConversation();
 
-  useEffect(() => {
-    setItems(initialItems);
-  }, [initialItems]);
-
-  const hasConnected = useRef(false);
-
-  useChannel(userChannel(currentUser.id), {
-    "pusher:subscription_succeeded": () => {
-      // Back after a dropped connection: load whatever was missed.
-      if (hasConnected.current) router.refresh();
-      hasConnected.current = true;
-    },
-    "conversation:new": (conversation: FullConversationType) => {
-      setItems((current) =>
-        current.some((item) => item.id === conversation.id)
-          ? current
-          : [conversation, ...current],
-      );
-    },
-    "conversation:update": (update: ConversationUpdate) => {
-      setItems((current) => applyUpdate(current, update));
-    },
-    "conversation:remove": ({ id }: { id: string }) => {
-      setItems((current) => current.filter((item) => item.id !== id));
-
-      if (conversationId === id) {
-        router.replace("/conversations");
-      }
-    },
+  const items = useLiveConversations(initialItems, (id) => {
+    if (conversationId === id) router.replace("/conversations");
   });
 
   const search = query.trim().toLowerCase();

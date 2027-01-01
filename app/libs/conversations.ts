@@ -36,6 +36,12 @@ export const applyUpdate = (
     })
     .sort((a, b) => time(b.lastMessageAt) - time(a.lastMessageAt));
 
+/** True when the latest message hasn't been seen by this user. */
+export const isUnread = (
+  { messages: [message] }: Pick<FullConversationType, "messages">,
+  currentUserId: string
+) => !!message && !message.seen.some((user) => user.id === currentUserId);
+
 /** One line for the chat list. */
 export const previewText = (
   message: FullMessageType | undefined,

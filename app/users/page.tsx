@@ -1,11 +1,9 @@
-import EmptyState from "../components/EmptyState";
+import getConversations from "../actions/getConversations";
+import Welcome from "../components/welcome/Welcome";
 
-const Users = () => (
+const Users = async () => (
   <div className="hidden lg:block lg:pl-list h-full">
-    <EmptyState
-      title="Say hello to someone"
-      text="Choose a person from the list to open a chat."
-    />
+    <Welcome conversations={await getConversations()} />
   </div>
 );
 

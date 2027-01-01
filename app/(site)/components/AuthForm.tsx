@@ -39,7 +39,7 @@ const AuthForm = () => {
   useEffect(() => {
     if (session.status === "authenticated") {
       setIsSuccess(true);
-      router.replace("/users");
+      router.replace("/conversations");
     }
   }, [session.status, router]);
 
@@ -83,7 +83,7 @@ const AuthForm = () => {
     setIsLoading(true);
     setErrorMsg("");
     // Leaves for the provider's page, so there is no result to handle here.
-    signIn(provider, { callbackUrl: "/users" }).catch(() =>
+    signIn(provider, { callbackUrl: "/conversations" }).catch(() =>
       showError("Something went wrong. Please try again.")
     );
   };
