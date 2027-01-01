@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { HiUserPlus } from "react-icons/hi2";
 
+import GroupAddIcon from "@/app/components/GroupAddIcon";
 import IconButton from "@/app/components/IconButton";
 import ListPanel from "@/app/components/sidebar/ListPanel";
 import useConversation from "@/app/hooks/useConversation";
@@ -95,7 +95,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
         search={{ value: query, onChange: setQuery, label: "Search chats" }}
         action={
           <IconButton label="New group" onClick={() => setIsModalOpen(true)}>
-            <HiUserPlus size={22} />
+            <GroupAddIcon />
           </IconButton>
         }
       >
