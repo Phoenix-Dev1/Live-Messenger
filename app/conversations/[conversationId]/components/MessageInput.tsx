@@ -3,6 +3,8 @@
 import { useEffect, useRef } from "react";
 import { FieldErrors, FieldValues, UseFormRegister } from "react-hook-form";
 
+import { MAX_MESSAGE_LENGTH } from "@/app/libs/limits";
+
 interface MessageInputProps {
   placeholder?: string;
   id: string;
@@ -56,6 +58,7 @@ const MessageInput: React.FC<MessageInputProps> = ({
           textareaRef.current = e;
         }}
         placeholder={placeholder}
+        maxLength={MAX_MESSAGE_LENGTH}
         rows={1}
         className="
           text-black
@@ -74,7 +77,12 @@ const MessageInput: React.FC<MessageInputProps> = ({
           block
         "
         onKeyDown={(e) => {
-          if (e.key === "Enter" && !e.shiftKey) {
+          // While an IME is composing, Enter picks a word instead of sending.
+          if (
+            e.key === "Enter" &&
+            !e.shiftKey &&
+            !e.nativeEvent.isComposing
+          ) {
             e.preventDefault();
             e.currentTarget.form?.requestSubmit();
           }

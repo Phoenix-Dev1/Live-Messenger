@@ -3,18 +3,18 @@
 import Avatar from "@/app/components/Avatar";
 import { FullMessageType } from "@/app/types";
 import clsx from "clsx";
-import { useSession } from "next-auth/react";
-import { format } from "date-fns";
 import Image from "next/image";
-import { useState, useMemo, useEffect, useRef } from "react";
+import { memo, useState, useMemo, useEffect, useRef } from "react";
 import ImageModal from "./ImageModal";
 import { HiTrash, HiPencilSquare } from "react-icons/hi2";
 import axios from "axios";
 import { toast } from "react-hot-toast";
+import LocalTime from "@/app/components/LocalTime";
+import { useCurrentUser } from "@/app/context/CurrentUserContext";
 import useMessageStore from "@/app/hooks/useMessageStore";
+import { retryMessage } from "@/app/hooks/useSendMessage";
+import { EDIT_TIME_LIMIT } from "@/app/libs/limits";
 import DeleteMessageModal from "./DeleteMessageModal";
-
-const EDIT_TIME_LIMIT = 5 * 60 * 1000; // 5 minutes
 
 interface MessageBoxProps {
   data: FullMessageType;
@@ -22,29 +22,29 @@ interface MessageBoxProps {
 }
 
 const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
-  const session = useSession();
+  const currentUser = useCurrentUser();
   const [imageModalOpen, setImageModalOpen] = useState(false);
   const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [showActions, setShowActions] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
-  const { removeMessage, setEditingMessage } = useMessageStore();
+  const { removeMessage, setEditingMessage } = useMessageStore.getState();
 
   const [isExpired, setIsExpired] = useState(false);
 
-  const isOwn = session?.data?.user?.email === data?.sender?.email;
+  const isOwn = currentUser.id === data.senderId;
   const seenList = (data.seen || [])
-    .filter((user) => user.email !== data?.sender?.email)
+    .filter((user) => user.id !== data.senderId)
     .map((user) => user.name)
     .join(", ");
 
   const canEdit = useMemo(() => {
-    if (!isOwn || !!data.image || isExpired) return false;
+    if (!isOwn || !!data.image || !!data.status || isExpired) return false;
     const createdAt = new Date(data.createdAt).getTime();
     const now = new Date().getTime();
     return now - createdAt < EDIT_TIME_LIMIT;
-  }, [isOwn, data.createdAt, data.image, isExpired]);
+  }, [isOwn, data.createdAt, data.image, data.status, isExpired]);
 
   useEffect(() => {
     if (!isOwn || !!data.image) return;
@@ -108,7 +108,8 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
   const message = clsx(
     "text-sm w-fit max-w-[95%] md:max-w-[90%] overflow-hidden cursor-pointer",
     isOwn ? "bg-sky-500 text-white rounded-2xl rounded-br-none" : "bg-gray-100 rounded-2xl rounded-bl-none",
-    data.image ? "p-0" : "py-2 px-4"
+    data.image ? "p-0" : "py-2 px-4",
+    data.status && "opacity-60"
   );
 
   const handleDelete = () => {
@@ -118,7 +119,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
       .delete(`/api/messages/${data.id}`)
       .then(() => {
         setIsDeleteModalOpen(false);
-        removeMessage(data.id);
+        removeMessage(data.conversationId, data.id);
         toast.success("Message deleted");
       })
       .catch(() => toast.error("Failed to delete message"))
@@ -161,6 +162,8 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
             >
               {canEdit && (
                 <button
+                  type="button"
+                  aria-label="Edit message"
                   onClick={(e) => {
                     e.stopPropagation();
                     setEditingMessage(data);
@@ -171,6 +174,8 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
                 </button>
               )}
               <button
+                type="button"
+                aria-label="Delete message"
                 onClick={(e) => {
                   e.stopPropagation();
                   setIsDeleteModalOpen(true);
@@ -183,7 +188,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
             </div>
           )}
           <div 
-            onClick={() => isOwn && setShowActions(!showActions)}
+            onClick={() => isOwn && !data.status && setShowActions(!showActions)}
             className={clsx(message, "relative group/msg")}
           >
             <ImageModal
@@ -191,7 +196,10 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
               isOpen={imageModalOpen}
               onClose={() => setImageModalOpen(false)}
               isOwn={isOwn}
-              onDelete={() => setIsDeleteModalOpen(true)}
+              onDelete={() => {
+                setImageModalOpen(false);
+                setIsDeleteModalOpen(true);
+              }}
             />
             {data.image ? (
               <div className="relative">
@@ -209,7 +217,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
                 {/* Time overlay for images */}
                 <div className="absolute bottom-2 right-2 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/40 backdrop-blur-sm whitespace-nowrap">
                   <span className="text-[10px] text-white/90">
-                    {format(new Date(data.createdAt), "p")}
+                    <LocalTime date={data.createdAt} />
                   </span>
                   {isEdited && (
                     <span className="text-[9px] text-white/60">edited</span>
@@ -226,7 +234,7 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
                   isOwn ? "text-white/80" : "text-gray-500"
                 )}>
                   <span className="text-[10px] font-medium">
-                    {format(new Date(data.createdAt), "p")}
+                    <LocalTime date={data.createdAt} />
                   </span>
                   {isEdited && (
                     <span className="text-[9px] opacity-70 italic">
@@ -239,6 +247,26 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
           </div>
         </div>
 
+        {data.status === "failed" && (
+          <div className="flex items-center gap-2 text-xs text-red-600">
+            Not sent
+            <button
+              type="button"
+              onClick={() => retryMessage(data)}
+              className="font-semibold underline underline-offset-2"
+            >
+              Try again
+            </button>
+            <button
+              type="button"
+              onClick={() => removeMessage(data.conversationId, data.id)}
+              className="underline underline-offset-2"
+            >
+              Discard
+            </button>
+          </div>
+        )}
+
         {isLast && isOwn && seenList.length > 0 && (
           <div className="text-xs font-light text-gray-500">
             {`Seen by ${seenList}`}
@@ -250,6 +278,6 @@ const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
 };
 
 
-export default MessageBox;
+export default memo(MessageBox);
 
 

@@ -2,7 +2,6 @@
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { HiVideoCamera, HiVideoCameraSlash } from "react-icons/hi2";
-import qs from "query-string";
 
 export const ChatVideoButton = () => {
   const pathname = usePathname();
@@ -12,14 +11,7 @@ export const ChatVideoButton = () => {
   const isVideo = searchParams?.get("video");
 
   const onClick = () => {
-    const url = qs.stringifyUrl({
-      url: pathname || "",
-      query: {
-        video: isVideo ? undefined : true,
-      }
-    }, { skipNull: true });
-
-    router.push(url);
+    router.push(isVideo ? pathname : `${pathname}?video=true`);
   };
 
   const Icon = isVideo ? HiVideoCameraSlash : HiVideoCamera;

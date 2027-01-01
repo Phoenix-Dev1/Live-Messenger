@@ -2,7 +2,6 @@
 
 import Avatar from "@/app/components/Avatar";
 import useOtherUser from "@/app/hooks/useOtherUser";
-import { Conversation, User } from "@prisma/client";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import {
@@ -11,21 +10,19 @@ import {
 } from "react-icons/hi2";
 import AvatarGroup from "@/app/components/AvatarGroup";
 import ProfileDrawer from "./ProfileDrawer";
-import useActiveList from "@/app/hooks/useActiveList";
+import { useIsActive } from "@/app/hooks/useActiveList";
+import { ConversationType } from "@/app/types";
 import ChatVideoButton from "./ChatVideoButton";
 
 interface HeaderProps {
-  conversation: Conversation & {
-    users: User[];
-  };
+  conversation: ConversationType;
 }
 
 const Header: React.FC<HeaderProps> = ({ conversation }) => {
   const otherUser = useOtherUser(conversation);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
-  const { members } = useActiveList();
-  const isActive = members.indexOf(otherUser?.email!) !== -1;
+  const isActive = useIsActive(otherUser?.id);
 
   const statusText = useMemo(() => {
     if (conversation.isGroup) {
@@ -93,16 +90,14 @@ const Header: React.FC<HeaderProps> = ({ conversation }) => {
         </div>
         <div className="flex items-center gap-3">
           <ChatVideoButton />
-          <HiEllipsisHorizontal
-            size={32}
+          <button
+            type="button"
+            aria-label="Conversation details"
             onClick={() => setDrawerOpen(true)}
-            className="
-              text-sky-500
-              cursor-pointer
-              hover:text-sky-600
-              transition
-            "
-          />
+            className="text-sky-500 hover:text-sky-600 transition"
+          >
+            <HiEllipsisHorizontal size={32} />
+          </button>
         </div>
       </div>
     </>

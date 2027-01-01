@@ -1,30 +1,30 @@
 import bcrypt from "bcrypt";
-
-import prisma from "@/app/libs/prismadb";
 import { NextResponse } from "next/server";
 
-export async function POST(request: Request) {
-  try {
-    const body = await request.json();
-    const { email, name, password } = body;
+import { fail, handler, readBody } from "@/app/libs/api";
+import prisma from "@/app/libs/prismadb";
 
-    if (!email || !name || !password) {
-      return new NextResponse("Missing Info", { status: 400 });
-    }
+export const POST = handler("REGISTER", async (request: Request) => {
+  const body = await readBody(request);
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  const email =
+    typeof body.email === "string" ? body.email.trim().toLowerCase() : "";
+  const password = typeof body.password === "string" ? body.password : "";
 
-    const hashedPassword = await bcrypt.hash(password, 12);
+  if (!email || !name || !password) return fail("Please fill in all fields", 400);
 
-    const user = await prisma.user.create({
-      data: {
-        email,
-        name,
-        hashedPassword,
-      },
-    });
-
-    return NextResponse.json(user);
-  } catch (error) {
-    console.log(error, "REGISTERATION_ERROR");
-    return new NextResponse("Internal Error", { status: 500 });
+  if (await prisma.user.findUnique({ where: { email } })) {
+    return fail("This email is already registered", 409);
   }
-}
+
+  const user = await prisma.user.create({
+    data: {
+      email,
+      name: name.slice(0, 80),
+      hashedPassword: await bcrypt.hash(password, 12),
+    },
+    select: { id: true },
+  });
+
+  return NextResponse.json(user);
+});

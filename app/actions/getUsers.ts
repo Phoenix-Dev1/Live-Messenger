@@ -1,30 +1,20 @@
 import prisma from "@/app/libs/prismadb";
+import { userSelect } from "@/app/libs/selects";
 
-import getSession from "./getsession";
+import getCurrentUser from "./getCurrentUser";
 
 const getUsers = async () => {
-  const session = await getSession();
+  const currentUser = await getCurrentUser();
 
-  if (!session?.user?.email) {
+  if (!currentUser) {
     return [];
   }
 
-  try {
-    const users = await prisma.user.findMany({
-      orderBy: {
-        createdAt: "desc",
-      },
-      where: {
-        NOT: {
-          email: session.user.email,
-        },
-      },
-    });
-
-    return users;
-  } catch (error: any) {
-    return [];
-  }
+  return prisma.user.findMany({
+    orderBy: { createdAt: "desc" },
+    where: { NOT: { id: currentUser.id } },
+    select: userSelect,
+  });
 };
 
 export default getUsers;

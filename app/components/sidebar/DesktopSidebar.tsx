@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import useRoutes from "@/app/hooks/useRoutes";
 
 import Avatar from "../Avatar";
@@ -10,7 +10,7 @@ import SettingsModal from "./SettingsModal";
 import { motion } from "framer-motion";
 
 interface DesktopSidebarProps {
-  currentUser: User;
+  currentUser: PublicUser;
 }
 
 const DesktopSidebar: React.FC<DesktopSidebarProps> = ({ currentUser }) => {

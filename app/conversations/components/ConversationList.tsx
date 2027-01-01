@@ -1,29 +1,34 @@
 "use client";
 
 import clsx from "clsx";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { MdOutlineGroupAdd } from "react-icons/md";
 
 import useConversation from "@/app/hooks/useConversation";
-import { FullConversationType } from "@/app/types";
+import { useCurrentUser } from "@/app/context/CurrentUserContext";
+import useChannel from "@/app/hooks/useChannel";
+import { userChannel } from "@/app/libs/channels";
+import { applyUpdate } from "@/app/libs/conversations";
+import {
+  ConversationUpdate,
+  FullConversationType,
+  PublicUser,
+} from "@/app/types";
+
 import ConversationBox from "./ConversationBox";
 import GroupChatModal from "./GroupChatModal";
-import { User } from "@prisma/client";
-import { useSession } from "next-auth/react";
-import { pusherClient } from "@/app/libs/pusher";
-import { find } from "lodash";
 
 interface ConversationListProps {
   initialItems: FullConversationType[];
-  users: User[];
+  users: PublicUser[];
 }
 
 const ConversationList: React.FC<ConversationListProps> = ({
   initialItems,
   users,
 }) => {
-  const session = useSession();
+  const currentUser = useCurrentUser();
   const [items, setItems] = useState(initialItems);
   const [isModalOpen, setIsModalOpen] = useState(false);
 
@@ -31,61 +36,36 @@ const ConversationList: React.FC<ConversationListProps> = ({
 
   const { conversationId, isOpen } = useConversation();
 
-  const pusherKey = useMemo(() => {
-    return session.data?.user?.email;
-  }, [session.data?.user?.email]);
-
   useEffect(() => {
-    if (!pusherKey) {
-      return;
-    }
-    pusherClient.subscribe(pusherKey);
+    setItems(initialItems);
+  }, [initialItems]);
 
-    const newHandler = (conversation: FullConversationType) => {
-      setItems((current) => {
-        if (find(current, { id: conversation.id })) {
-          return current;
-        }
+  const hasConnected = useRef(false);
 
-        return [conversation, ...current];
-      });
-    };
-
-    const updateHandler = (conversation: FullConversationType) => {
+  useChannel(userChannel(currentUser.id), {
+    "pusher:subscription_succeeded": () => {
+      // Back after a dropped connection: load whatever was missed.
+      if (hasConnected.current) router.refresh();
+      hasConnected.current = true;
+    },
+    "conversation:new": (conversation: FullConversationType) => {
       setItems((current) =>
-        current.map((currentConversation) => {
-          if (currentConversation.id === conversation.id) {
-            return {
-              ...currentConversation,
-              messages: conversation.messages,
-            };
-          }
-          return currentConversation;
-        })
+        current.some((item) => item.id === conversation.id)
+          ? current
+          : [conversation, ...current]
       );
-    };
+    },
+    "conversation:update": (update: ConversationUpdate) => {
+      setItems((current) => applyUpdate(current, update));
+    },
+    "conversation:remove": ({ id }: { id: string }) => {
+      setItems((current) => current.filter((item) => item.id !== id));
 
-    const removeHandler = (conversation: FullConversationType) => {
-      setItems((current) => {
-        return [...current.filter((convo) => convo.id !== conversation.id)];
-      });
-
-      if (conversationId === conversation.id) {
-        router.push("/conversations");
+      if (conversationId === id) {
+        router.replace("/conversations");
       }
-    };
-
-    pusherClient.bind("conversation:new", newHandler);
-    pusherClient.bind("conversation:update", updateHandler);
-    pusherClient.bind("conversation:remove", removeHandler);
-
-    return () => {
-      pusherClient.unsubscribe(pusherKey);
-      pusherClient.unbind("conversation:new", newHandler);
-      pusherClient.unbind("conversation:update", updateHandler);
-      pusherClient.unbind("conversation:remove", removeHandler);
-    };
-  }, [pusherKey, conversationId, router]);
+    },
+  });
 
   return (
     <>

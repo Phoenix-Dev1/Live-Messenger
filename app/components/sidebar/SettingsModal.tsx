@@ -1,6 +1,6 @@
 "use client";
 
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -11,11 +11,12 @@ import Input from "../inputs/Input";
 import Image from "next/image";
 import { CldUploadButton } from "next-cloudinary";
 import Button from "../Button";
+import { avatarSrc } from "@/app/libs/images";
 
 interface SettingsModalProps {
   isOpen?: boolean;
   onClose: () => void;
-  currentUser: User;
+  currentUser: PublicUser;
 }
 
 const SettingsModal: React.FC<SettingsModalProps> = ({
@@ -118,7 +119,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
                     height="48"
                     className="rounded-full"
                     src={
-                      image || currentUser?.image || "/images/placeholder.jpg"
+                      avatarSrc(image || currentUser.image)
                     }
                     alt="Avatar"
                   />
@@ -147,7 +148,7 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
               gap-3
             "
           >
-            <Button disabled={isLoading} secondary onClick={onClose}>
+            <Button disabled={isLoading} secondary type="button" onClick={onClose}>
               Cancel
             </Button>
             <Button disabled={isLoading} type="submit">

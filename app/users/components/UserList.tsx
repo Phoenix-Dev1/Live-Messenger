@@ -1,23 +1,22 @@
 "use client";
 
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import UserBox from "./UserBox";
 import { HiOutlineBars3 } from "react-icons/hi2";
 import { useState } from "react";
 import SettingsModal from "@/app/components/sidebar/SettingsModal";
 import Avatar from "@/app/components/Avatar";
-import getCurrentUser from "@/app/actions/getCurrentUser";
 
 interface UserListProps {
-  items: User[];
-  currentUser: User;
+  items: PublicUser[];
+  currentUser: PublicUser;
 }
 
 const UserList: React.FC<UserListProps> = ({ items, currentUser }) => {
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   // Group users alphabetically and by non-alphabetical characters
-  const groupedUsers: Record<string, User[]> = items.reduce((acc, user) => {
+  const groupedUsers: Record<string, PublicUser[]> = items.reduce((acc, user) => {
     const firstChar = user.name?.[0]?.toUpperCase() || "#"; // Get the first character
     if (/^[A-Z]$/.test(firstChar)) {
       // Check if it's an alphabet character
@@ -29,7 +28,7 @@ const UserList: React.FC<UserListProps> = ({ items, currentUser }) => {
       acc["#"].push(user);
     }
     return acc;
-  }, {} as Record<string, User[]>);
+  }, {} as Record<string, PublicUser[]>);
 
   // Sort the groups alphabetically
   const sortedKeys = Object.keys(groupedUsers).sort((a, b) => {

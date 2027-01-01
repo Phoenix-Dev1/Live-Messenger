@@ -4,7 +4,7 @@ import Button from "@/app/components/Button";
 import Modal from "@/app/components/Modal";
 import Input from "@/app/components/inputs/Input";
 import Select from "@/app/components/inputs/Select";
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -14,7 +14,7 @@ import { toast } from "react-hot-toast";
 interface GroupChatModalProps {
   isOpen?: boolean;
   onClose: () => void;
-  users: User[];
+  users: PublicUser[];
 }
 
 const GroupChatModal: React.FC<GroupChatModalProps> = ({
@@ -29,6 +29,7 @@ const GroupChatModal: React.FC<GroupChatModalProps> = ({
     register,
     handleSubmit,
     setValue,
+    reset,
     watch,
     formState: { errors },
   } = useForm<FieldValues>({
@@ -39,6 +40,7 @@ const GroupChatModal: React.FC<GroupChatModalProps> = ({
   });
 
   const members = watch("members");
+  const canCreate = members.length >= 2;
 
   const onSubmit: SubmitHandler<FieldValues> = (data) => {
     setIsLoading(true);
@@ -48,9 +50,10 @@ const GroupChatModal: React.FC<GroupChatModalProps> = ({
         ...data,
         isGroup: true,
       })
-      .then(() => {
-        router.refresh();
+      .then((response) => {
+        reset();
         onClose();
+        router.push(`/conversations/${response.data.id}`);
       })
       .catch(() => toast.error("Something went wrong"))
       .finally(() => setIsLoading(false));
@@ -79,7 +82,7 @@ const GroupChatModal: React.FC<GroupChatModalProps> = ({
             text-gray-600
             "
             >
-              Create a chat with the family.
+              Add a name and at least two people.
             </p>
             <div
               className="
@@ -135,7 +138,7 @@ const GroupChatModal: React.FC<GroupChatModalProps> = ({
           >
             Cancel
           </Button>
-          <Button disabled={isLoading} type="submit">
+          <Button disabled={isLoading || !canCreate} type="submit">
             Create
           </Button>
         </div>

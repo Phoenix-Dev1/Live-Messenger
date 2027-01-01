@@ -1,39 +1,25 @@
-import { useEffect } from "react";
-import useActiveList from "./useActiveList";
-import { pusherClient } from "../libs/pusher";
-import { Members } from "pusher-js"; // Import the Members type from pusher-js
+import { useSession } from "next-auth/react";
+import { Members } from "pusher-js";
 
+import { PRESENCE_CHANNEL } from "@/app/libs/channels";
+
+import useActiveList from "./useActiveList";
+import useChannel from "./useChannel";
+
+/** Tracks who is online. Joins only once the user has signed in. */
 const useActiveChannel = () => {
+  const { status } = useSession();
   const { set, add, remove } = useActiveList();
 
-  useEffect(() => {
-    // Subscribe to the "presence-messenger" channel
-    const channel = pusherClient.subscribe("presence-messenger");
-
-    // Handle when subscription succeeds
-    channel.bind("pusher:subscription_succeeded", (members: Members) => {
-      const initialMembers: string[] = [];
-      members.each((member: Record<string, any>) =>
-        initialMembers.push(member.id)
-      );
-      set(initialMembers); // Set the list of members
-    });
-
-    // Handle when a new member joins
-    channel.bind("pusher:member_added", (member: Record<string, any>) => {
-      add(member.id); // Add the new member to the list
-    });
-
-    // Handle when a member leaves
-    channel.bind("pusher:member_removed", (member: Record<string, any>) => {
-      remove(member.id); // Remove the member from the list
-    });
-
-    // Cleanup function
-    return () => {
-      pusherClient.unsubscribe("presence-messenger"); // Unsubscribe when the component unmounts
-    };
-  }, [set, add, remove]); // Dependencies: These functions should come from a stable reference
+  useChannel(status === "authenticated" ? PRESENCE_CHANNEL : null, {
+    "pusher:subscription_succeeded": (members: Members) => {
+      const ids: string[] = [];
+      members.each((member: { id: string }) => ids.push(member.id));
+      set(ids);
+    },
+    "pusher:member_added": (member: { id: string }) => add(member.id),
+    "pusher:member_removed": (member: { id: string }) => remove(member.id),
+  });
 };
 
 export default useActiveChannel;

@@ -1,59 +1,31 @@
-import getCurrentUser from "@/app/actions/getCurrentUser";
 import { NextResponse } from "next/server";
+
+import getConversationById from "@/app/actions/getConversationById";
+import { fail, handler } from "@/app/libs/api";
+import { userChannel } from "@/app/libs/channels";
 import prisma from "@/app/libs/prismadb";
-import { pusherServer } from "@/app/libs/pusher";
+import { notify } from "@/app/libs/pusher-server";
 
-interface IParams {
-  conversationId?: string;
+interface Context {
+  params: Promise<{ conversationId: string }>;
 }
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: IParams }
-) {
-  try {
-    const { conversationId } = params;
-    const currentUser = await getCurrentUser();
+export const DELETE = handler(
+  "CONVERSATION_DELETE",
+  async (_request: Request, { params }: Context) => {
+    const conversation = await getConversationById(
+      (await params).conversationId
+    );
+    if (!conversation) return fail("Not found", 404);
 
-    if (!currentUser?.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
+    await prisma.conversation.deleteMany({ where: { id: conversation.id } });
 
-    const existingConversation = await prisma.conversation.findUnique({
-      where: {
-        id: conversationId,
-      },
-      include: {
-        users: true,
-      },
-    });
+    await notify(
+      conversation.users.map((user) => userChannel(user.id)),
+      "conversation:remove",
+      { id: conversation.id }
+    );
 
-    if (!existingConversation) {
-      return new NextResponse("Invalid ID", { status: 400 });
-    }
-
-    const deleteConversation = await prisma.conversation.deleteMany({
-      where: {
-        id: conversationId,
-        userIds: {
-          hasSome: [currentUser.id],
-        },
-      },
-    });
-
-    existingConversation.users.forEach((user) => {
-      if (user.email) {
-        pusherServer.trigger(
-          user.email,
-          "conversation:remove",
-          existingConversation
-        );
-      }
-    });
-
-    return NextResponse.json(deleteConversation);
-  } catch (error: any) {
-    console.log(error, "ERROR_CONVERSATION_DELETE");
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json({ id: conversation.id });
   }
-}
+);
