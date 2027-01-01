@@ -11,10 +11,13 @@ export default async function UsersLayout({
 }) {
   const currentUser = await getCurrentUser();
   const users = await getUsers();
+
+  if (!currentUser) return <Sidebar>{children}</Sidebar>;
+
   return (
     <Sidebar>
       <div className="h-full">
-        <UserList items={users} currentUser={currentUser!} />
+        <UserList items={users} currentUser={currentUser} />
         {children}
       </div>
     </Sidebar>

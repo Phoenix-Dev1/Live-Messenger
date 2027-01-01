@@ -1,30 +1,19 @@
 import getConversationById from "@/app/actions/getConversationById";
 import getMessages from "@/app/actions/getMessages";
-import getCurrentUser from "@/app/actions/getCurrentUser";
 import EmptyState from "@/app/components/EmptyState";
-import Header from "./components/Header";
+import LazyMediaRoom from "@/app/components/LazyMediaRoom";
+
 import Body from "./components/Body";
 import Form from "./components/Form";
-import MediaRoom from "@/app/components/MediaRoom";
+import Header from "./components/Header";
 
-interface IParams {
-  conversationId: string;
+interface PageProps {
+  params: Promise<{ conversationId: string }>;
+  searchParams: Promise<{ video?: string }>;
 }
 
-interface ISearchParams {
-  video?: boolean;
-}
-
-const ConversationId = async ({ 
-  params,
-  searchParams
-}: { 
-  params: IParams,
-  searchParams: ISearchParams
-}) => {
-  const conversation = await getConversationById(params.conversationId);
-  const messages = await getMessages(params.conversationId);
-  const currentUser = await getCurrentUser();
+const ConversationPage = async ({ params, searchParams }: PageProps) => {
+  const conversation = await getConversationById((await params).conversationId);
 
   if (!conversation) {
     return (
@@ -36,20 +25,25 @@ const ConversationId = async ({
     );
   }
 
+  const { video } = await searchParams;
+
   return (
     <div className="lg:pl-80 h-full">
       <div className="h-full flex flex-col">
         <Header conversation={conversation} />
-        {searchParams.video ? (
-          <MediaRoom 
-            chatId={conversation.id}
-            video={true}
-            audio={true}
-          />
+        {video ? (
+          <LazyMediaRoom key={conversation.id} chatId={conversation.id} />
         ) : (
           <>
-            <Body initialMessages={messages} />
-            <Form currentUser={currentUser} />
+            <Body
+              key={conversation.id}
+              conversationId={conversation.id}
+              initialPage={await getMessages(conversation.id)}
+            />
+            <Form
+              key={`form-${conversation.id}`}
+              conversationId={conversation.id}
+            />
           </>
         )}
       </div>
@@ -57,5 +51,4 @@ const ConversationId = async ({
   );
 };
 
-export default ConversationId;
-
+export default ConversationPage;

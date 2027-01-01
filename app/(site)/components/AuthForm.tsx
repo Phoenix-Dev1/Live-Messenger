@@ -7,16 +7,21 @@ import { BsGithub, BsGoogle } from "react-icons/bs";
 import Input from "@/app/components/inputs/Input";
 import Button from "@/app/components/Button";
 import AuthSocialButton from "./AuthSocialButton";
-import ForgotPasswordModal from "./ForgotPasswordModal";
-import toast from "react-hot-toast";
 import { signIn, useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
-import { motion, AnimatePresence } from "framer-motion";
+import { motion, AnimatePresence, Variants } from "framer-motion";
 import { CgSpinner } from "react-icons/cg";
 
 type Variant = "LOGIN" | "REGISTER";
 
-const containerVariants = {
+/** Shared demo account, filled in so visitors can look around. */
+const DEMO_LOGIN = {
+  name: "",
+  email: "visit@mail.co.il",
+  password: "RedDawnCoffee34!",
+};
+
+const containerVariants: Variants = {
   hidden: { opacity: 0 },
   show: {
     opacity: 1,
@@ -24,7 +29,7 @@ const containerVariants = {
   },
 };
 
-const itemVariants = {
+const itemVariants: Variants = {
   hidden: { opacity: 0, y: 10 },
   show: { opacity: 1, y: 0, transition: { type: "spring", stiffness: 300, damping: 24 } },
 };
@@ -37,97 +42,72 @@ const AuthForm = () => {
   const [isSuccess, setIsSuccess] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [shake, setShake] = useState(false);
-  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
-
-  useEffect(() => {
-    if (session?.status === "authenticated") {
-      router.push("/users");
-    }
-  }, [session?.status, router]);
-
-  const toggleVariant = useCallback(() => {
-    if (variant === "LOGIN") {
-      setVariant("REGISTER");
-    } else setVariant("LOGIN");
-    setErrorMsg("");
-  }, [variant]);
 
   const {
     register,
     handleSubmit,
+    reset,
     formState: { errors },
   } = useForm<FieldValues>({
-    defaultValues: {
-      name: "",
-      email: "visit@mail.co.il",
-      password: "RedDawnCoffee34!",
-    },
+    defaultValues: DEMO_LOGIN,
   });
 
-  const onSubmit: SubmitHandler<FieldValues> = (data) => {
+  useEffect(() => {
+    if (session.status === "authenticated") {
+      setIsSuccess(true);
+      router.replace("/users");
+    }
+  }, [session.status, router]);
+
+  const toggleVariant = useCallback(() => {
+    const registering = variant === "LOGIN";
+    setVariant(registering ? "REGISTER" : "LOGIN");
+    reset(registering ? { name: "", email: "", password: "" } : DEMO_LOGIN);
+    setErrorMsg("");
+  }, [variant, reset]);
+
+  const showError = (message: string) => {
+    setErrorMsg(message);
+    setShake(true);
+    setTimeout(() => setShake(false), 500);
+    setIsLoading(false);
+  };
+
+  const onSubmit: SubmitHandler<FieldValues> = async (data) => {
     setIsLoading(true);
     setErrorMsg("");
 
-    if (variant === "REGISTER") {
-      axios
-        .post("/api/register", data)
-        .then(() => signIn("credentials", data))
-        .catch(() => {
-          setErrorMsg("Something went wrong during registration.");
-          setShake(true);
-          setTimeout(() => setShake(false), 500);
-        })
-        .finally(() => setIsLoading(false));
-    }
-    if (variant === "LOGIN") {
-      signIn("credentials", {
-        ...data,
-        redirect: false,
-      })
-        .then((callback) => {
-          if (callback?.error) {
-            setErrorMsg("Invalid credentials. Please try again.");
-            setShake(true);
-            setTimeout(() => setShake(false), 500);
-            setIsLoading(false);
-          }
-          if (callback?.ok && !callback.error) {
-            setIsSuccess(true);
-            setTimeout(() => {
-              router.push("/users");
-            }, 1200);
-          }
-        });
+    try {
+      if (variant === "REGISTER") {
+        await axios.post("/api/register", data);
+      }
+      const result = await signIn("credentials", { ...data, redirect: false });
+
+      // On success the session changes, and the effect above opens the app.
+      if (result?.error) {
+        showError("Invalid credentials. Please try again.");
+      }
+    } catch (error) {
+      const reason =
+        axios.isAxiosError(error) &&
+        [400, 409].includes(error.response?.status ?? 0)
+          ? String(error.response?.data)
+          : "Something went wrong. Please try again.";
+      showError(reason);
     }
   };
 
-  const socialAction = (action: string) => {
+  const socialAction = (provider: string) => {
     setIsLoading(true);
     setErrorMsg("");
-
-    signIn(action, { redirect: false })
-      .then((callback) => {
-        if (callback?.error) {
-          setErrorMsg("Invalid credentials. Please try again.");
-          setShake(true);
-          setTimeout(() => setShake(false), 500);
-          setIsLoading(false);
-        }
-        if (callback?.ok && !callback?.error) {
-          setIsSuccess(true);
-          setTimeout(() => {
-            router.push("/users");
-          }, 1200);
-        }
-      });
+    // Leaves for the provider's page, so there is no result to handle here.
+    signIn(provider, { callbackUrl: "/users" }).catch(() =>
+      showError("Something went wrong. Please try again.")
+    );
   };
 
   return (
     <div className="relative w-full">
-      <ForgotPasswordModal
-        isOpen={isResetModalOpen}
-        onClose={() => setIsResetModalOpen(false)}
-      />
       <AnimatePresence>
         {isSuccess && (
           <motion.div
@@ -250,20 +230,6 @@ const AuthForm = () => {
               {variant === "LOGIN" ? "Create an account" : "Sign in"}
             </button>
           </div>
-
-          {variant === "LOGIN" && (
-            <div className="flex gap-2 justify-start">
-              <div>Oh snap!</div>
-              <button
-                type="button"
-                onClick={() => setIsResetModalOpen(true)}
-                disabled={isLoading || isSuccess}
-                className="text-ash-900 font-bold hover:underline underline-offset-4 disabled:opacity-50"
-              >
-                Forgot Password?
-              </button>
-            </div>
-          )}
         </motion.div>
       </motion.div>
     </div>

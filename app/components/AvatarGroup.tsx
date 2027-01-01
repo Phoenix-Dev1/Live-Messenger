@@ -1,10 +1,12 @@
 "use client";
 
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import Image from "next/image";
 
+import { avatarSrc } from "../libs/images";
+
 interface AvatarGroupProps {
-  users?: User[];
+  users?: PublicUser[];
 }
 
 const AvatarGroup: React.FC<AvatarGroupProps> = ({ users = [] }) => {
@@ -40,7 +42,8 @@ const AvatarGroup: React.FC<AvatarGroupProps> = ({ users = [] }) => {
           <Image
             alt="Avatar"
             fill
-            src={user?.image || "/images/placeholder.jpg"}
+            sizes="21px"
+            src={avatarSrc(user.image)}
           />
         </div>
       ))}

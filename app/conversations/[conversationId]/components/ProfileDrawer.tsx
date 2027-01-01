@@ -1,23 +1,20 @@
 "use client";
 
 import useOtherUser from "@/app/hooks/useOtherUser";
-import { Conversation, User } from "@prisma/client";
 import { Fragment, useMemo, useState } from "react";
 import { format } from "date-fns";
 import { Dialog, Transition } from "@headlessui/react";
 import { IoClose, IoTrash } from "react-icons/io5";
 import Avatar from "@/app/components/Avatar";
-import Modal from "@/app/components/Modal";
 import ConfirmModal from "./ConfirmModal";
 import AvatarGroup from "@/app/components/AvatarGroup";
-import useActiveList from "@/app/hooks/useActiveList";
+import { useIsActive } from "@/app/hooks/useActiveList";
+import { ConversationType } from "@/app/types";
 
 interface ProfileDrawerProps {
   isOpen: boolean;
   onClose: () => void;
-  data: Conversation & {
-    users: User[];
-  };
+  data: ConversationType;
 }
 
 const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
@@ -27,8 +24,7 @@ const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
 }) => {
   const otherUser = useOtherUser(data);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const { members } = useActiveList();
-  const isActive = members.indexOf(otherUser?.email!) !== -1;
+  const isActive = useIsActive(otherUser?.id);
 
   const joinedDate = useMemo(() => {
     if (!otherUser?.createdAt) {
@@ -65,7 +61,7 @@ const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
             enterTo="opacity-100"
             leave="ease-in duration-500"
             leaveFrom="opacity-100"
-            leaveTo="opacuty-0"
+            leaveTo="opacity-0"
           >
             <div
               className="

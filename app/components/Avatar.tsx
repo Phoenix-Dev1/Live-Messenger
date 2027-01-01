@@ -1,16 +1,16 @@
 "use client";
 
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import Image from "next/image";
-import useActiveList from "../hooks/useActiveList";
+import { useIsActive } from "../hooks/useActiveList";
+import { avatarSrc } from "../libs/images";
 
 interface AvatarProps {
-  user?: User;
+  user?: Pick<PublicUser, "id" | "image">;
 }
 
 const Avatar: React.FC<AvatarProps> = ({ user }) => {
-  const { members } = useActiveList();
-  const isActive = members.indexOf(user?.email || "") !== -1;
+  const isActive = useIsActive(user?.id);
 
   return (
     <div className="relative">
@@ -28,8 +28,9 @@ const Avatar: React.FC<AvatarProps> = ({ user }) => {
       >
         <Image
           alt="Avatar"
-          src={user?.image || "/images/placeholder.jpg"}
+          src={avatarSrc(user?.image)}
           fill
+          sizes="44px"
         />
       </div>
       {isActive && (

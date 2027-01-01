@@ -2,13 +2,14 @@
 
 import Avatar from "@/app/components/Avatar";
 import LoadingModal from "@/app/components/LoadingModal";
-import { User } from "@prisma/client";
+import { PublicUser } from "@/app/types";
 import axios from "axios";
 import { useRouter } from "next/navigation";
 import { useCallback, useState } from "react";
+import { toast } from "react-hot-toast";
 
 interface UserBoxProps {
-  data: User;
+  data: PublicUser;
 }
 
 const UserBox: React.FC<UserBoxProps> = ({ data }) => {
@@ -22,10 +23,14 @@ const UserBox: React.FC<UserBoxProps> = ({ data }) => {
       .post("/api/conversations", {
         userId: data.id,
       })
-      .then((data) => {
-        router.push(`/conversations/${data.data.id}`);
+      .then((response) => {
+        // The spinner stays until the chat replaces this page.
+        router.push(`/conversations/${response.data.id}`);
       })
-      .finally(() => setIsLoading(false));
+      .catch(() => {
+        toast.error("Couldn't open this chat");
+        setIsLoading(false);
+      });
   }, [data, router]);
 
   return (

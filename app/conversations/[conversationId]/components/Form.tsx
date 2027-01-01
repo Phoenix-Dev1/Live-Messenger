@@ -1,31 +1,32 @@
 "use client";
 
 import { useEffect } from "react";
-import useConversation from "@/app/hooks/useConversation";
 import axios from "axios";
 import { FieldValues, SubmitHandler, useForm } from "react-hook-form";
 import { HiPaperAirplane, HiPhoto, HiXMark } from "react-icons/hi2";
 import { CldUploadButton } from "next-cloudinary";
-import { User } from "@prisma/client";
 import { toast } from "react-hot-toast";
 
-import MessageInput from "./MessageInput";
 import useMessageStore from "@/app/hooks/useMessageStore";
+import useSendMessage from "@/app/hooks/useSendMessage";
+
+import MessageInput from "./MessageInput";
 
 interface FormProps {
-  currentUser: User | null;
+  conversationId: string;
 }
 
-const Form: React.FC<FormProps> = ({ currentUser }) => {
-  const { conversationId } = useConversation();
-  const { addMessage, removeMessage, editingMessage, setEditingMessage, updateMessage } = useMessageStore();
+const Form: React.FC<FormProps> = ({ conversationId }) => {
+  const editingMessage = useMessageStore((state) => state.editingMessage);
+  const { setEditingMessage, updateMessage } = useMessageStore.getState();
+  const send = useSendMessage(conversationId);
 
   const {
     register,
     handleSubmit,
     setValue,
     watch,
-    formState: { errors },
+    formState: { errors, isSubmitting },
   } = useForm<FieldValues>({
     defaultValues: {
       message: "",
@@ -36,71 +37,46 @@ const Form: React.FC<FormProps> = ({ currentUser }) => {
 
   useEffect(() => {
     if (editingMessage) {
-      setValue("message", editingMessage.body, { shouldValidate: true });
+      setValue("message", editingMessage.body ?? "");
     } else {
       setValue("message", "");
     }
   }, [editingMessage, setValue]);
 
-  const onSubmit: SubmitHandler<FieldValues> = (data) => {
-    const val = data.message;
+  // Leaving the chat cancels an edit that was in progress.
+  useEffect(() => () => setEditingMessage(null), [setEditingMessage]);
 
-    if (editingMessage) {
-      axios.patch(`/api/messages/${editingMessage.id}`, {
-        body: val
-      })
-      .then((response) => {
-        updateMessage(response.data);
-        setEditingMessage(null);
-        setValue("message", "", { shouldValidate: true });
-        toast.success("Message updated");
-      })
-      .catch((error) => {
-        console.error(error);
-        const errorMessage = error.response?.data || "Failed to update message";
-        toast.error(errorMessage);
-      });
+  const onSubmit: SubmitHandler<FieldValues> = async (data) => {
+    const text = data.message.trim();
+    if (!text) return;
 
+    if (!editingMessage) {
+      setValue("message", "");
+      send({ body: text });
       return;
     }
 
-    // HANDLE NEW MESSAGE
-    setValue("message", "", { shouldValidate: true });
+    if (isSubmitting) return;
 
-    if (!currentUser) return;
-
-    const tempId = `temp-${Date.now()}`;
-    const optimisticMessage = {
-      id: tempId,
-      body: val,
-      image: null,
-      createdAt: new Date(),
-      seenIds: [],
-      conversationId: conversationId,
-      senderId: currentUser.id,
-      sender: currentUser,
-      seen: [],
-    };
-
-    addMessage(optimisticMessage as any);
-
-    axios.post("/api/messages", {
-      ...data,
-      conversationId,
-      temporaryId: tempId,
-    })
-    .catch(() => {
-      removeMessage(tempId);
-      toast.error("Something went wrong!");
-      setValue("message", val);
-    });
+    try {
+      const response = await axios.patch(`/api/messages/${editingMessage.id}`, {
+        body: text,
+      });
+      updateMessage(response.data);
+      setEditingMessage(null);
+      toast.success("Message updated");
+    } catch (error) {
+      const reason =
+        axios.isAxiosError(error) && typeof error.response?.data === "string"
+          ? error.response.data
+          : "";
+      toast.error(reason || "Failed to update message");
+    }
   };
 
   const handleUpload = (result: any) => {
-    axios.post("/api/messages", {
-      image: result?.info?.secure_url,
-      conversationId,
-    });
+    const image = result?.info?.secure_url;
+    if (image) send({ image });
   };
 
   return (
@@ -113,7 +89,9 @@ const Form: React.FC<FormProps> = ({ currentUser }) => {
               &quot;{editingMessage.body}&quot;
             </span>
           </div>
-          <button 
+          <button
+            type="button"
+            aria-label="Cancel editing"
             onClick={() => setEditingMessage(null)}
             className="text-gray-400 hover:text-gray-600 transition p-1"
           >
@@ -155,6 +133,7 @@ const Form: React.FC<FormProps> = ({ currentUser }) => {
           />
           <button
             type="submit"
+            aria-label="Send"
             className="
               rounded-full
               p-2

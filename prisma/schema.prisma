@@ -85,4 +85,6 @@ model Message {
     sender User @relation(fields: [senderId],references: [id], onDelete:Cascade)
 
     isSystem Boolean @default(false)
+
+    @@index([conversationId, createdAt])
 }

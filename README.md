@@ -56,7 +56,7 @@ npm install
 - GITHUB_CLIENT_SECRET =
 
 - GOOGLE_CLIENT_ID =
-- GOOGLE_CLIENT_SECRET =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
+- GOOGLE_CLIENT_SECRET =
 
 - NEXT_PUBLIC_CLOUDINARY_CLOUD_NAME =
 
@@ -75,3 +75,13 @@ npm install
 ```bash
 npm run dev
 ```
+
+## Checks
+
+```bash
+npm run typecheck
+npm run lint
+npm test
+```
+
+To run without a Pusher account, set `NEXT_PUBLIC_PUSHER_HOST` and `NEXT_PUBLIC_PUSHER_PORT` to a local Pusher-compatible server.

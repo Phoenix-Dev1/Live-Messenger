@@ -2,12 +2,11 @@
 
 import { useCallback, useMemo } from "react";
 import { useRouter } from "next/navigation";
-import { Conversation, Message, User } from "@prisma/client";
-import { format } from "date-fns";
-import { useSession } from "next-auth/react";
 import clsx from "clsx";
 import { FullConversationType } from "@/app/types";
+import { useCurrentUser } from "@/app/context/CurrentUserContext";
 import useOtherUser from "@/app/hooks/useOtherUser";
+import LocalTime from "@/app/components/LocalTime";
 import Avatar from "@/app/components/Avatar";
 import AvatarGroup from "@/app/components/AvatarGroup";
 
@@ -21,36 +20,18 @@ const ConversationBox: React.FC<ConversationBoxProps> = ({
   selected,
 }) => {
   const otherUser = useOtherUser(data);
-  const session = useSession();
+  const currentUser = useCurrentUser();
   const router = useRouter();
 
   const handleClick = useCallback(() => {
     router.push(`/conversations/${data.id}`);
   }, [data.id, router]);
 
-  const lastMessage = useMemo(() => {
-    const messages = data.messages || [];
-
-    return messages[messages.length - 1];
-  }, [data.messages]);
-
-  const userEmail = useMemo(() => {
-    return session.data?.user?.email;
-  }, [session.data?.user?.email]);
-
-  const hasSeen = useMemo(() => {
-    if (!lastMessage) {
-      return false;
-    }
-
-    const seenArray = lastMessage.seen || [];
-
-    if (!userEmail) {
-      return false;
-    }
-
-    return seenArray.filter((user) => user.email === userEmail).length !== 0;
-  }, [userEmail, lastMessage]);
+  const lastMessage = data.messages[0];
+  const hasSeen =
+    selected ||
+    !lastMessage ||
+    lastMessage.seen.some((user) => user.id === currentUser.id);
 
   const lastMessageText = useMemo(() => {
     if (lastMessage?.image) {
@@ -114,7 +95,7 @@ const ConversationBox: React.FC<ConversationBoxProps> = ({
                   hasSeen ? "text-gray-400" : "text-sky-600 font-semibold"
                 )}
               >
-                {format(new Date(lastMessage.createdAt), "p")}
+                <LocalTime date={lastMessage.createdAt} />
               </p>
             )}
           </div>

@@ -1,128 +1,119 @@
 import { NextResponse } from "next/server";
+
+import { isObjectId } from "@/app/actions/getConversationById";
 import getCurrentUser from "@/app/actions/getCurrentUser";
+import { fail, handler, readBody } from "@/app/libs/api";
+import { conversationChannel, userChannel } from "@/app/libs/channels";
+import { EDIT_TIME_LIMIT, MAX_MESSAGE_LENGTH } from "@/app/libs/limits";
 import prisma from "@/app/libs/prismadb";
-import { pusherServer } from "@/app/libs/pusher";
+import { notify } from "@/app/libs/pusher-server";
+import { messageSelect } from "@/app/libs/selects";
 
-interface IParams {
-  messageId: string;
+interface Context {
+  params: Promise<{ messageId: string }>;
 }
 
-export async function PATCH(
-  request: Request,
-  { params }: { params: IParams }
-) {
-  try {
+const GRACE_PERIOD = 10 * 1000;
+
+const findMessage = async (messageId: string) =>
+  isObjectId(messageId)
+    ? prisma.message.findUnique({
+        where: { id: messageId },
+        select: {
+          ...messageSelect,
+          conversation: { select: { userIds: true } },
+        },
+      })
+    : null;
+
+const latestMessage = (conversationId: string) =>
+  prisma.message.findFirst({
+    where: { conversationId },
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    select: messageSelect,
+  });
+
+export const PATCH = handler(
+  "MESSAGE_EDIT",
+  async (request: Request, { params }: Context) => {
     const currentUser = await getCurrentUser();
-    const body = await request.json();
-    const { messageId } = params;
-    const { body: messageBody } = body;
+    if (!currentUser) return fail("Unauthorized", 401);
 
-    const EDIT_TIME_LIMIT = 5 * 60 * 1000; // 5 minute
-
-    if (!currentUser?.id || !currentUser?.email) {
-      return new NextResponse("Unauthorized", { status: 401 });
+    const { body } = await readBody(request);
+    const text = typeof body === "string" ? body.trim() : "";
+    if (!text) return fail("A message can't be empty", 400);
+    if (text.length > MAX_MESSAGE_LENGTH) {
+      return fail(
+        `Messages can have up to ${MAX_MESSAGE_LENGTH} characters`,
+        400
+      );
     }
 
-    const existingMessage = await prisma.message.findUnique({
-      where: {
-        id: messageId,
-      },
-      include: {
-        sender: true,
-      },
+    const existing = await findMessage((await params).messageId);
+    if (!existing) return fail("Not found", 404);
+    if (existing.senderId !== currentUser.id || existing.isSystem) {
+      return fail("Forbidden", 403);
+    }
+    if (existing.image) return fail("Images can't be edited", 400);
+
+    const age = Date.now() - existing.createdAt.getTime();
+    if (age > EDIT_TIME_LIMIT + GRACE_PERIOD) {
+      return fail("Messages can be edited for 5 minutes", 400);
+    }
+
+    const message = await prisma.message.update({
+      where: { id: existing.id },
+      data: { body: text },
+      select: messageSelect,
     });
+    const latest = await latestMessage(message.conversationId);
 
-    if (!existingMessage) {
-      return new NextResponse("Not Found", { status: 404 });
-    }
+    await Promise.all([
+      notify(
+        conversationChannel(message.conversationId),
+        "message:update",
+        message
+      ),
+      latest?.id === message.id &&
+        notify(
+          existing.conversation.userIds.map(userChannel),
+          "conversation:update",
+          { id: message.conversationId, message }
+        ),
+    ]);
 
-    if (existingMessage.sender.id !== currentUser.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    const now = new Date();
-    const messageAge = now.getTime() - existingMessage.createdAt.getTime();
-    const GRACE_PERIOD = 10 * 1000; // 10 second buffer
-
-    if (messageAge > (EDIT_TIME_LIMIT + GRACE_PERIOD)) {
-      console.log("[MESSAGE_PATCH] Window expired:", { messageAge, limit: EDIT_TIME_LIMIT });
-      return new NextResponse("Edit window expired", { status: 400 });
-    }
-
-    const updatedMessage = await prisma.message.update({
-      where: {
-        id: messageId,
-      },
-      data: {
-        body: messageBody,
-      },
-      include: {
-        sender: true,
-        seen: true,
-      },
-    });
-
-    await pusherServer.trigger(
-      updatedMessage.conversationId,
-      "message:update",
-      updatedMessage
-    );
-
-    return NextResponse.json(updatedMessage);
-  } catch (error: any) {
-    console.log(error, "ERROR_MESSAGE_PATCH");
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json(message);
   }
-}
+);
 
-export async function DELETE(
-  request: Request,
-  { params }: { params: IParams }
-) {
-  try {
+export const DELETE = handler(
+  "MESSAGE_DELETE",
+  async (_request: Request, { params }: Context) => {
     const currentUser = await getCurrentUser();
-    const { messageId } = params;
+    if (!currentUser) return fail("Unauthorized", 401);
 
-    if (!currentUser?.id || !currentUser?.email) {
-      return new NextResponse("Unauthorized", { status: 401 });
+    const existing = await findMessage((await params).messageId);
+    if (!existing) return fail("Not found", 404);
+    if (existing.senderId !== currentUser.id || existing.isSystem) {
+      return fail("Forbidden", 403);
     }
 
-    // Find the message to check ownership and get conversationId
-    const message = await prisma.message.findUnique({
-      where: {
-        id: messageId,
-      },
-      include: {
-        sender: true,
-      },
-    });
+    await prisma.message.deleteMany({ where: { id: existing.id } });
+    const message = await latestMessage(existing.conversationId);
 
-    if (!message) {
-      return new NextResponse("Not Found", { status: 404 });
-    }
+    await Promise.all([
+      notify(
+        conversationChannel(existing.conversationId),
+        "message:delete",
+        existing.id
+      ),
+      notify(
+        existing.conversation.userIds.map(userChannel),
+        "conversation:update",
+        { id: existing.conversationId, message, deletedId: existing.id }
+      ),
+    ]);
 
-    // Security check: Only the sender can delete the message
-    if (message.sender.id !== currentUser.id) {
-      return new NextResponse("Unauthorized", { status: 401 });
-    }
-
-    // Delete the message
-    await prisma.message.delete({
-      where: {
-        id: messageId,
-      },
-    });
-
-    // Notify all clients via Pusher
-    await pusherServer.trigger(
-      message.conversationId,
-      "message:delete",
-      messageId
-    );
-
-    return NextResponse.json({ success: true });
-  } catch (error: any) {
-    console.log(error, "ERROR_MESSAGE_DELETE");
-    return new NextResponse("Internal Error", { status: 500 });
+    return NextResponse.json({ id: existing.id });
   }
-}
+);
