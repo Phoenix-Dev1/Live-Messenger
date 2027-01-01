@@ -1,19 +1,11 @@
-"use client";
+import getConversations from "../actions/getConversations";
+import getUsers from "../actions/getUsers";
+import Welcome from "../components/welcome/Welcome";
 
-import clsx from "clsx";
-import useConversation from "../hooks/useConversation";
-import EmptyState from "../components/EmptyState";
+const Conversations = async () => (
+  <div className="hidden lg:block lg:pl-list h-full">
+    <Welcome conversations={await getConversations()} users={await getUsers()} />
+  </div>
+);
 
-const Home = () => {
-  const { isOpen } = useConversation();
-
-  return (
-    <div
-      className={clsx("lg:pl-80 h-full lg:block", isOpen ? "block" : "hidden")}
-    >
-      <EmptyState />
-    </div>
-  );
-};
-
-export default Home;
+export default Conversations;

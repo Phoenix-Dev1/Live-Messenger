@@ -1,9 +1,12 @@
+import { cache } from "react";
+
 import prisma from "@/app/libs/prismadb";
 import { conversationSelect, messageSelect } from "@/app/libs/selects";
 
 import getCurrentUser from "./getCurrentUser";
 
-const getConversations = async () => {
+/** Shared by the layout and the page within one request. */
+const getConversations = cache(async () => {
   const currentUser = await getCurrentUser();
 
   if (!currentUser) {
@@ -22,6 +25,6 @@ const getConversations = async () => {
       },
     },
   });
-};
+});
 
 export default getConversations;

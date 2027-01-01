@@ -4,8 +4,7 @@ export const IMAGE_HOSTS = [
   "lh3.googleusercontent.com",
 ];
 
-export const PLACEHOLDER_IMAGE = "/images/placeholder.jpg";
-
+/** next/image throws on any other host, which would take down the page. */
 export const isAllowedImage = (src: unknown): src is string => {
   if (typeof src !== "string") return false;
   try {
@@ -16,6 +15,4 @@ export const isAllowedImage = (src: unknown): src is string => {
   }
 };
 
-/** next/image throws on hosts that aren't configured, which would take down the page. */
-export const avatarSrc = (src?: string | null) =>
-  isAllowedImage(src) ? src : PLACEHOLDER_IMAGE;
+export const UPLOAD_PRESET = "ctcojbf8";

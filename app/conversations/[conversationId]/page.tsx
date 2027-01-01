@@ -17,10 +17,11 @@ const ConversationPage = async ({ params, searchParams }: PageProps) => {
 
   if (!conversation) {
     return (
-      <div className="lg:pl-80 h-full">
-        <div className="h-full flex flex-col">
-          <EmptyState />
-        </div>
+      <div className="lg:pl-list h-full">
+        <EmptyState
+          title="This chat isn't available"
+          text="It may have been deleted. Choose another from the chats."
+        />
       </div>
     );
   }
@@ -28,8 +29,8 @@ const ConversationPage = async ({ params, searchParams }: PageProps) => {
   const { video } = await searchParams;
 
   return (
-    <div className="lg:pl-80 h-full">
-      <div className="h-full flex flex-col">
+    <div className="lg:pl-list h-full">
+      <div className="h-full flex flex-col bg-chat">
         <Header conversation={conversation} />
         {video ? (
           <LazyMediaRoom key={conversation.id} chatId={conversation.id} />
@@ -38,6 +39,7 @@ const ConversationPage = async ({ params, searchParams }: PageProps) => {
             <Body
               key={conversation.id}
               conversationId={conversation.id}
+              isGroup={!!conversation.isGroup}
               initialPage={await getMessages(conversation.id)}
             />
             <Form

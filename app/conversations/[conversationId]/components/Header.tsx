@@ -1,37 +1,23 @@
 "use client";
 
-import Avatar from "@/app/components/Avatar";
-import useOtherUser from "@/app/hooks/useOtherUser";
+import { useState } from "react";
 import Link from "next/link";
-import { useMemo, useState } from "react";
-import {
-  HiChevronLeft,
-  HiEllipsisHorizontal,
-} from "react-icons/hi2";
+import { HiChevronLeft, HiEllipsisHorizontal } from "react-icons/hi2";
+
+import Avatar from "@/app/components/Avatar";
 import AvatarGroup from "@/app/components/AvatarGroup";
-import ProfileDrawer from "./ProfileDrawer";
+import IconButton from "@/app/components/IconButton";
 import { useIsActive } from "@/app/hooks/useActiveList";
+import useOtherUser from "@/app/hooks/useOtherUser";
 import { ConversationType } from "@/app/types";
+
 import ChatVideoButton from "./ChatVideoButton";
+import ProfileDrawer from "./ProfileDrawer";
 
-interface HeaderProps {
-  conversation: ConversationType;
-}
-
-const Header: React.FC<HeaderProps> = ({ conversation }) => {
+const Header = ({ conversation }: { conversation: ConversationType }) => {
   const otherUser = useOtherUser(conversation);
-  const [drawerOpen, setDrawerOpen] = useState(false);
-
   const isActive = useIsActive(otherUser?.id);
-
-  const statusText = useMemo(() => {
-    if (conversation.isGroup) {
-      return `${conversation.users.length} members`;
-    }
-
-    return isActive ? "Active" : "Offline";
-  }, [conversation, isActive]);
-
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   return (
     <>
@@ -40,69 +26,41 @@ const Header: React.FC<HeaderProps> = ({ conversation }) => {
         isOpen={drawerOpen}
         onClose={() => setDrawerOpen(false)}
       />
-      <div
-        className="
-    bg-white
-    w-full
-    flex
-    border-b-[1px]
-    sm:px-4
-    py-3
-    px-4
-    lg:px-6
-    justify-between
-    items-center
-    shadow-sm
-    "
-      >
-        <div className="flex gap-3 items-center">
-          <Link
-            className="
-            lg:hidden
-            block
-            text-sky-500
-            hover:text-sky-600
-            transition
-            cursor-pointer
-            "
-            href="/conversations"
-          >
-            <HiChevronLeft size={32} />
-          </Link>
-          {conversation.isGroup ? (
-            <AvatarGroup users={conversation.users} />
-          ) : (
-            <Avatar user={otherUser} />
-          )}
-          <div className="flex flex-col">
-            <div>{conversation.name || otherUser?.name}</div>
-
-            <div
-              className="
-          text-sm
-          font-light
-          text-neutral-500
-          "
-            >
-              {statusText}
-            </div>
-          </div>
+      <header className="h-[72px] shrink-0 flex items-center gap-3 px-3 lg:px-5 bg-chat border-b border-line">
+        <Link
+          href="/conversations"
+          aria-label="Back to chats"
+          className="lg:hidden w-9 h-11 grid place-items-center rounded-full"
+        >
+          <HiChevronLeft size={26} />
+        </Link>
+        {conversation.isGroup ? (
+          <AvatarGroup users={conversation.users} />
+        ) : (
+          <Avatar user={otherUser} />
+        )}
+        <div className="min-w-0 flex-1">
+          <h2 className="text-lg leading-tight font-bold tracking-tight truncate">
+            {conversation.name || otherUser?.name || "Deleted user"}
+          </h2>
+          <p className="text-sm text-dim">
+            {conversation.isGroup
+              ? `${conversation.users.length} members`
+              : isActive
+                ? "Online"
+                : "Offline"}
+          </p>
         </div>
-        <div className="flex items-center gap-3">
-          <ChatVideoButton />
-          <button
-            type="button"
-            aria-label="Conversation details"
-            onClick={() => setDrawerOpen(true)}
-            className="text-sky-500 hover:text-sky-600 transition"
-          >
-            <HiEllipsisHorizontal size={32} />
-          </button>
-        </div>
-      </div>
+        <ChatVideoButton />
+        <IconButton
+          label="Conversation details"
+          onClick={() => setDrawerOpen(true)}
+        >
+          <HiEllipsisHorizontal size={26} />
+        </IconButton>
+      </header>
     </>
   );
 };
-
 
 export default Header;
