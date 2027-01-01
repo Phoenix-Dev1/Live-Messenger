@@ -63,7 +63,7 @@ export const PATCH = handler(
 
     const message = await prisma.message.update({
       where: { id: existing.id },
-      data: { body: text },
+      data: { body: text, editedAt: new Date() },
       select: messageSelect,
     });
     const latest = await latestMessage(message.conversationId);

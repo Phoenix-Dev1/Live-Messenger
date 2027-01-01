@@ -1,29 +1,29 @@
 "use client";
 
-import { PublicUser } from "@/app/types";
-import axios from "axios";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
+import axios from "axios";
+import { signOut } from "next-auth/react";
+import { CldUploadButton } from "next-cloudinary";
+import { useRouter } from "next/navigation";
 import { FieldValues, SubmitHandler, useForm } from "react-hook-form";
 import toast from "react-hot-toast";
-import Modal from "../Modal";
-import Input from "../inputs/Input";
-import Image from "next/image";
-import { CldUploadButton } from "next-cloudinary";
-import Button from "../Button";
-import { avatarSrc } from "@/app/libs/images";
+
+import Avatar from "@/app/components/Avatar";
+import Button from "@/app/components/Button";
+import Modal from "@/app/components/Modal";
+import Input from "@/app/components/inputs/Input";
+import { useCurrentUser } from "@/app/context/CurrentUserContext";
+import { UPLOAD_PRESET } from "@/app/libs/images";
+
+import ThemePicker from "./ThemePicker";
 
 interface SettingsModalProps {
-  isOpen?: boolean;
+  isOpen: boolean;
   onClose: () => void;
-  currentUser: PublicUser;
 }
 
-const SettingsModal: React.FC<SettingsModalProps> = ({
-  isOpen,
-  onClose,
-  currentUser,
-}) => {
+const SettingsModal: React.FC<SettingsModalProps> = ({ isOpen, onClose }) => {
+  const currentUser = useCurrentUser();
   const router = useRouter();
   const [isLoading, setIsLoading] = useState(false);
 
@@ -34,127 +34,68 @@ const SettingsModal: React.FC<SettingsModalProps> = ({
     watch,
     formState: { errors },
   } = useForm<FieldValues>({
-    defaultValues: {
-      name: currentUser?.name,
-      image: currentUser?.image,
-    },
+    defaultValues: { name: currentUser.name, image: currentUser.image },
   });
 
-  const image = watch("image");
-  const handleUpload = (result: any) => {
-    setValue("image", result?.info?.secure_url, {
-      shouldValidate: true,
-    });
-  };
-
-  const onSubmit: SubmitHandler<FieldValues> = (data) => {
+  const onSubmit: SubmitHandler<FieldValues> = async (data) => {
     setIsLoading(true);
-
-    axios
-      .post("/api/settings", data)
-      .then(() => {
-        router.refresh();
-        onClose();
-      })
-      .catch(() => toast.error("Something went wrong!"))
-      .finally(() => setIsLoading(false));
+    try {
+      await axios.post("/api/settings", data);
+      router.refresh();
+      onClose();
+    } catch {
+      toast.error("Your changes weren't saved");
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose}>
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="space-y-12">
-          <div className="border-b border-gray-900/10 pb-12">
-            <h2
-              className="
-            text-base
-            font-semibold
-            leading-7
-            text-gray-900
-            "
+    <Modal isOpen={isOpen} onClose={onClose} title="Your profile">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-6">
+        <div className="flex items-center gap-5">
+          <Avatar
+            user={{ ...currentUser, image: watch("image") }}
+            size="lg"
+            showStatus={false}
+          />
+          <div className="min-w-0">
+            <p className="text-dim truncate mb-2">{currentUser.email}</p>
+            <CldUploadButton
+              options={{ maxFiles: 1 }}
+              onSuccess={(result: any) =>
+                setValue("image", result?.info?.secure_url)
+              }
+              uploadPreset={UPLOAD_PRESET}
+              className="min-h-[44px] px-5 rounded-full bg-field hover:bg-selected font-semibold transition"
             >
-              Profile
-            </h2>
-            <p className="mt-1 text-sm leding-6 text-gray-600">
-              Edit your public information
-            </p>
-            <div
-              className="
-            mt-10
-            flex
-            flex-col
-            gap-y-8
-            "
-            >
-              <Input
-                disabled={isLoading}
-                label="Name"
-                id="name"
-                errors={errors}
-                required
-                register={register}
-              />
-              <div>
-                <label
-                  className="
-                block
-                text-sm
-                font-medium
-                leading-6
-                text-gray-900
-                "
-                >
-                  Photo
-                </label>
-                <div
-                  className="
-                mt-2
-                flex
-                items-center
-                gap-x-3
-                "
-                >
-                  <Image
-                    width="48"
-                    height="48"
-                    className="rounded-full"
-                    src={
-                      avatarSrc(image || currentUser.image)
-                    }
-                    alt="Avatar"
-                  />
-                  <CldUploadButton
-                    options={{ maxFiles: 1 }}
-                    onSuccess={handleUpload}
-                    uploadPreset="ctcojbf8"
-                  >
-                    <Button disabled={isLoading} secondary type="button">
-                      Change
-                    </Button>
-                  </CldUploadButton>
-                </div>
-              </div>
-            </div>
+              Change photo
+            </CldUploadButton>
           </div>
-          <div
-            className="
-              mt-6
-              flex
-              flex-col
-              items-center
-              justify-center
-              sm:flex-row
-              sm:justify-end
-              gap-3
-            "
+        </div>
+        <Input
+          disabled={isLoading}
+          label="Name"
+          id="name"
+          errors={errors}
+          required
+          register={register}
+        />
+        <div>
+          <p className="text-sm font-semibold mb-1.5">Theme</p>
+          <ThemePicker />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Button
+            secondary
+            disabled={isLoading}
+            onClick={() => signOut({ callbackUrl: "/" })}
           >
-            <Button disabled={isLoading} secondary type="button" onClick={onClose}>
-              Cancel
-            </Button>
-            <Button disabled={isLoading} type="submit">
-              Save Changes
-            </Button>
-          </div>
+            Sign out
+          </Button>
+          <Button disabled={isLoading} type="submit">
+            Save
+          </Button>
         </div>
       </form>
     </Modal>

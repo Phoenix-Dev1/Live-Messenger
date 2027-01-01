@@ -1,283 +1,283 @@
 "use client";
 
-import Avatar from "@/app/components/Avatar";
-import { FullMessageType } from "@/app/types";
+import { memo, useEffect, useState } from "react";
+import axios from "axios";
 import clsx from "clsx";
 import Image from "next/image";
-import { memo, useState, useMemo, useEffect, useRef } from "react";
-import ImageModal from "./ImageModal";
-import { HiTrash, HiPencilSquare } from "react-icons/hi2";
-import axios from "axios";
 import { toast } from "react-hot-toast";
+import {
+  HiHeart,
+  HiOutlineHeart,
+  HiOutlinePencil,
+  HiOutlineTrash,
+} from "react-icons/hi2";
+
+import ConfirmDialog from "@/app/components/ConfirmDialog";
+import IconButton from "@/app/components/IconButton";
 import LocalTime from "@/app/components/LocalTime";
 import { useCurrentUser } from "@/app/context/CurrentUserContext";
 import useMessageStore from "@/app/hooks/useMessageStore";
 import { retryMessage } from "@/app/hooks/useSendMessage";
+import { isAllowedImage } from "@/app/libs/images";
 import { EDIT_TIME_LIMIT } from "@/app/libs/limits";
-import DeleteMessageModal from "./DeleteMessageModal";
+import { FullMessageType } from "@/app/types";
+
+import ImageModal from "./ImageModal";
 
 interface MessageBoxProps {
   data: FullMessageType;
-  isLast?: boolean;
+  /** First and last in a run of messages from the same person. */
+  isFirst: boolean;
+  isLast: boolean;
+  isNewest: boolean;
+  showName: boolean;
 }
 
-const MessageBox: React.FC<MessageBoxProps> = ({ data, isLast }) => {
+/** True until the message is too old to edit. */
+const useCanEdit = (createdAt: Date | string, isEditable: boolean) => {
+  const [canEdit, setCanEdit] = useState(false);
+
+  useEffect(() => {
+    const timeLeft = new Date(createdAt).getTime() + EDIT_TIME_LIMIT - Date.now();
+    setCanEdit(isEditable && timeLeft > 0);
+    if (!isEditable || timeLeft <= 0) return;
+
+    const timer = setTimeout(() => setCanEdit(false), timeLeft);
+    return () => clearTimeout(timer);
+  }, [createdAt, isEditable]);
+
+  return canEdit;
+};
+
+const MessageBox: React.FC<MessageBoxProps> = ({
+  data,
+  isFirst,
+  isLast,
+  isNewest,
+  showName,
+}) => {
   const currentUser = useCurrentUser();
-  const [imageModalOpen, setImageModalOpen] = useState(false);
-  const [isDeleteModalOpen, setIsDeleteModalOpen] = useState(false);
-  const [isLoading, setIsLoading] = useState(false);
+  const { removeMessage, updateMessage, setEditingMessage } =
+    useMessageStore.getState();
+
+  const [isPhotoOpen, setIsPhotoOpen] = useState(false);
+  const [isConfirming, setIsConfirming] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(false);
+  // Touch screens have no hover, so a tap shows the actions.
   const [showActions, setShowActions] = useState(false);
-  const containerRef = useRef<HTMLDivElement>(null);
 
-  const { removeMessage, setEditingMessage } = useMessageStore.getState();
+  const isOwn = data.senderId === currentUser.id;
+  const isLiked = data.likedIds.includes(currentUser.id);
+  const canEdit = useCanEdit(
+    data.createdAt,
+    isOwn && !data.image && !data.status
+  );
 
-  const [isExpired, setIsExpired] = useState(false);
+  useEffect(() => {
+    if (!showActions) return;
+    const timer = setTimeout(() => setShowActions(false), 4000);
+    return () => clearTimeout(timer);
+  }, [showActions]);
 
-  const isOwn = currentUser.id === data.senderId;
-  const seenList = (data.seen || [])
+  const seenBy = data.seen
     .filter((user) => user.id !== data.senderId)
     .map((user) => user.name)
     .join(", ");
 
-  const canEdit = useMemo(() => {
-    if (!isOwn || !!data.image || !!data.status || isExpired) return false;
-    const createdAt = new Date(data.createdAt).getTime();
-    const now = new Date().getTime();
-    return now - createdAt < EDIT_TIME_LIMIT;
-  }, [isOwn, data.createdAt, data.image, data.status, isExpired]);
-
-  useEffect(() => {
-    if (!isOwn || !!data.image) return;
-
-    const createdAt = new Date(data.createdAt).getTime();
-    const expiryTime = createdAt + EDIT_TIME_LIMIT;
-    const now = new Date().getTime();
-    const timeLeft = expiryTime - now;
-
-    if (timeLeft <= 0) {
-      setIsExpired(true);
-      return;
+  const toggleLike = async () => {
+    const liked = !isLiked;
+    const others = data.likedIds.filter((id) => id !== currentUser.id);
+    updateMessage({
+      ...data,
+      likedIds: liked ? [...others, currentUser.id] : others,
+    });
+    try {
+      await axios.post(`/api/messages/${data.id}/like`, { liked });
+    } catch {
+      updateMessage(data);
+      toast.error("Couldn't update the like");
     }
+  };
 
-    const timer = setTimeout(() => {
-      setIsExpired(true);
-    }, timeLeft);
-
-    return () => clearTimeout(timer);
-  }, [isOwn, data.createdAt, data.image]);
-
-  const isEdited = useMemo(() => {
-    if (!data.updatedAt || !data.createdAt) return false;
-    return new Date(data.updatedAt).getTime() - new Date(data.createdAt).getTime() > 1000;
-  }, [data.updatedAt, data.createdAt]);
-
-  // AUTO-HIDE AFTER 3 SECONDS
-  useEffect(() => {
-    if (!showActions) return;
-
-    const timer = setTimeout(() => {
-      setShowActions(false);
-    }, 3000);
-
-    return () => clearTimeout(timer);
-  }, [showActions]);
-
-  // HIDE WHEN CLICKING OUTSIDE
-  useEffect(() => {
-    if (!showActions) return;
-
-    const handleClickOutside = (event: any) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setShowActions(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    document.addEventListener("touchstart", handleClickOutside);
-
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-      document.removeEventListener("touchstart", handleClickOutside);
-    };
-  }, [showActions]);
-
-
-  const container = clsx("flex gap-3 p-4 group", isOwn && "justify-end");
-  const avatar = clsx(isOwn && "order-2");
-  const body = clsx("flex flex-col gap-2", isOwn && "items-end");
-  const message = clsx(
-    "text-sm w-fit max-w-[95%] md:max-w-[90%] overflow-hidden cursor-pointer",
-    isOwn ? "bg-sky-500 text-white rounded-2xl rounded-br-none" : "bg-gray-100 rounded-2xl rounded-bl-none",
-    data.image ? "p-0" : "py-2 px-4",
-    data.status && "opacity-60"
-  );
-
-  const handleDelete = () => {
-    if (isLoading) return;
-    setIsLoading(true);
-    axios
-      .delete(`/api/messages/${data.id}`)
-      .then(() => {
-        setIsDeleteModalOpen(false);
-        removeMessage(data.conversationId, data.id);
-        toast.success("Message deleted");
-      })
-      .catch(() => toast.error("Failed to delete message"))
-      .finally(() => setIsLoading(false));
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    try {
+      await axios.delete(`/api/messages/${data.id}`);
+      setIsConfirming(false);
+      removeMessage(data.conversationId, data.id);
+    } catch {
+      toast.error("Couldn't delete this message");
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   if (data.isSystem) {
     return (
-      <div className="flex justify-center w-full my-4">
-        <div className="bg-neutral-100 dark:bg-neutral-800 text-neutral-500 dark:text-neutral-400 text-[11px] px-4 py-1.5 rounded-full font-medium shadow-sm border border-neutral-200/50 uppercase tracking-wider">
-          {data.body}
-        </div>
-      </div>
+      <p className="self-center text-center text-sm text-dim py-3">
+        {data.body} at <LocalTime date={data.createdAt} />
+      </p>
     );
   }
 
   return (
-    <div ref={containerRef} className={container}>
-      <DeleteMessageModal
-        isOpen={isDeleteModalOpen}
-        onClose={() => setIsDeleteModalOpen(false)}
-        onDelete={handleDelete}
-        isLoading={isLoading}
+    <div
+      className={clsx(
+        "group flex flex-col max-w-[88%] md:max-w-[75%]",
+        isOwn ? "self-end items-end" : "self-start items-start",
+        isFirst && "mt-3"
+      )}
+    >
+      <ConfirmDialog
+        isOpen={isConfirming}
+        onClose={() => setIsConfirming(false)}
+        onConfirm={handleDelete}
+        isLoading={isDeleting}
+        title="Delete this message?"
+        text="It will be deleted for everyone. You can't undo this."
       />
-      <div className={avatar}>
-        <Avatar user={data.sender} />
-      </div>
-      <div className={body}>
-        <div className="flex items-center gap-1">
-          <div className="text-sm text-gray-500">{data.sender?.name}</div>
-        </div>
 
-        <div className="flex items-center gap-2">
-          {isOwn && (
-            <div 
-              className={clsx(
-                "flex items-center gap-2 transition-all duration-200 flex-shrink-0",
-                showActions ? "opacity-100 translate-x-0" : "opacity-0 translate-x-2 pointer-events-none"
-              )}
-            >
-              {canEdit && (
-                <button
-                  type="button"
-                  aria-label="Edit message"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setEditingMessage(data);
-                  }}
-                  className="text-gray-400 hover:text-sky-500 transition cursor-pointer"
-                >
-                  <HiPencilSquare size={16} />
-                </button>
-              )}
+      {showName && isFirst && (
+        <p className="text-sm font-semibold text-dim ml-4 mb-1">
+          {data.sender.name}
+        </p>
+      )}
+
+      <div
+        className={clsx(
+          "flex items-center gap-1 max-w-full",
+          isOwn && "flex-row-reverse"
+        )}
+      >
+        <div
+          className={clsx(
+            "relative min-w-0 transition-opacity",
+            data.status === "sending" && "opacity-60",
+            data.likedIds.length > 0 && "mb-3"
+          )}
+        >
+          {isAllowedImage(data.image) ? (
+            <>
               <button
                 type="button"
-                aria-label="Delete message"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setIsDeleteModalOpen(true);
-                }}
-                disabled={isLoading}
-                className="text-gray-400 hover:text-red-500 transition cursor-pointer disabled:cursor-default"
+                aria-label="Open photo"
+                onClick={() => setIsPhotoOpen(true)}
+                className="block rounded-[20px] overflow-hidden bg-bubble"
               >
-                <HiTrash size={16} />
+                <Image
+                  alt="Photo"
+                  src={data.image}
+                  width={320}
+                  height={320}
+                  className="w-[min(320px,64vw)] aspect-square object-cover"
+                />
               </button>
+              <ImageModal
+                src={data.image}
+                isOpen={isPhotoOpen}
+                onClose={() => setIsPhotoOpen(false)}
+              />
+            </>
+          ) : (
+            <div
+              dir="auto"
+              onClick={() => !data.status && setShowActions((shown) => !shown)}
+              className={clsx(
+                "px-4 py-2.5 rounded-[20px] whitespace-pre-wrap [overflow-wrap:anywhere]",
+                isOwn ? "bg-accent text-on-accent" : "bg-bubble",
+                !isLast && (isOwn ? "rounded-br-md" : "rounded-bl-md")
+              )}
+            >
+              {data.body}
             </div>
           )}
-          <div 
-            onClick={() => isOwn && !data.status && setShowActions(!showActions)}
-            className={clsx(message, "relative group/msg")}
-          >
-            <ImageModal
-              src={data.image}
-              isOpen={imageModalOpen}
-              onClose={() => setImageModalOpen(false)}
-              isOwn={isOwn}
-              onDelete={() => {
-                setImageModalOpen(false);
-                setIsDeleteModalOpen(true);
-              }}
-            />
-            {data.image ? (
-              <div className="relative">
-                <Image
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    setImageModalOpen(true);
-                  }}
-                  alt="Image"
-                  height={288}
-                  width={288}
-                  src={data.image}
-                  className="object-cover cursor-pointer hover:scale-105 transition translate"
-                />
-                {/* Time overlay for images */}
-                <div className="absolute bottom-2 right-2 flex items-center gap-1 px-1.5 py-0.5 rounded-full bg-black/40 backdrop-blur-sm whitespace-nowrap">
-                  <span className="text-[10px] text-white/90">
-                    <LocalTime date={data.createdAt} />
-                  </span>
-                  {isEdited && (
-                    <span className="text-[9px] text-white/60">edited</span>
-                  )}
-                </div>
-              </div>
-            ) : (
-              <div className="flex flex-col min-w-[75px]">
-                <div dir="auto" className="break-words leading-normal pr-2">
-                  {data.body}
-                </div>
-                <div className={clsx(
-                  "flex items-center justify-end gap-1.5 mt-1 ml-auto whitespace-nowrap",
-                  isOwn ? "text-white/80" : "text-gray-500"
-                )}>
-                  <span className="text-[10px] font-medium">
-                    <LocalTime date={data.createdAt} />
-                  </span>
-                  {isEdited && (
-                    <span className="text-[9px] opacity-70 italic">
-                      edited
-                    </span>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
+          {data.likedIds.length > 0 && (
+            <span
+              aria-label={`${data.likedIds.length} likes`}
+              role="img"
+              className={clsx(
+                "absolute -bottom-3.5 flex items-center gap-1 h-6 px-1.5 rounded-full bg-panel border border-line text-[13px] font-semibold",
+                isOwn ? "left-2" : "right-2"
+              )}
+            >
+              <HiHeart size={14} className="text-[#e5334b]" />
+              {data.likedIds.length > 1 && data.likedIds.length}
+            </span>
+          )}
         </div>
 
-        {data.status === "failed" && (
-          <div className="flex items-center gap-2 text-xs text-red-600">
-            Not sent
-            <button
-              type="button"
-              onClick={() => retryMessage(data)}
-              className="font-semibold underline underline-offset-2"
+        {!data.status && (
+          <div
+            className={clsx(
+              "flex shrink-0 text-dim transition-opacity focus-within:opacity-100 focus-within:pointer-events-auto",
+              showActions
+                ? "opacity-100"
+                : "opacity-0 pointer-events-none [@media(hover:hover)]:group-hover:opacity-100 [@media(hover:hover)]:group-hover:pointer-events-auto"
+            )}
+          >
+            <IconButton
+              label={isLiked ? "Remove like" : "Like"}
+              aria-pressed={isLiked}
+              onClick={toggleLike}
+              className="!w-9"
             >
-              Try again
-            </button>
-            <button
-              type="button"
-              onClick={() => removeMessage(data.conversationId, data.id)}
-              className="underline underline-offset-2"
-            >
-              Discard
-            </button>
-          </div>
-        )}
-
-        {isLast && isOwn && seenList.length > 0 && (
-          <div className="text-xs font-light text-gray-500">
-            {`Seen by ${seenList}`}
+              {isLiked ? (
+                <HiHeart size={20} className="text-[#e5334b]" />
+              ) : (
+                <HiOutlineHeart size={20} />
+              )}
+            </IconButton>
+            {canEdit && (
+              <IconButton
+                label="Edit message"
+                onClick={() => setEditingMessage(data)}
+                className="!w-9"
+              >
+                <HiOutlinePencil size={18} />
+              </IconButton>
+            )}
+            {isOwn && (
+              <IconButton
+                label="Delete message"
+                onClick={() => setIsConfirming(true)}
+                className="!w-9"
+              >
+                <HiOutlineTrash size={18} />
+              </IconButton>
+            )}
           </div>
         )}
       </div>
+
+      {data.status === "failed" ? (
+        <p className="flex gap-3 text-sm mt-1 mx-2">
+          <span className="text-accent font-semibold">Not sent</span>
+          <button
+            type="button"
+            onClick={() => retryMessage(data)}
+            className="font-semibold underline underline-offset-2"
+          >
+            Try again
+          </button>
+          <button
+            type="button"
+            onClick={() => removeMessage(data.conversationId, data.id)}
+            className="underline underline-offset-2"
+          >
+            Discard
+          </button>
+        </p>
+      ) : (
+        (isLast || data.editedAt) && (
+          <p className="flex flex-wrap gap-x-2 text-[13px] text-dim mt-1 mx-3">
+            <LocalTime date={data.createdAt} />
+            {data.editedAt && <span>edited</span>}
+            {isNewest && isOwn && seenBy && <span>{`Seen by ${seenBy}`}</span>}
+          </p>
+        )
+      )}
     </div>
   );
 };
 
-
 export default memo(MessageBox);
-
-

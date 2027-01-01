@@ -1,10 +1,11 @@
 "use client";
 
-import clsx from "clsx";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { MdOutlineGroupAdd } from "react-icons/md";
+import { HiUserPlus } from "react-icons/hi2";
 
+import IconButton from "@/app/components/IconButton";
+import ListPanel from "@/app/components/sidebar/ListPanel";
 import useConversation from "@/app/hooks/useConversation";
 import { useCurrentUser } from "@/app/context/CurrentUserContext";
 import useChannel from "@/app/hooks/useChannel";
@@ -30,6 +31,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
 }) => {
   const currentUser = useCurrentUser();
   const [items, setItems] = useState(initialItems);
+  const [query, setQuery] = useState("");
   const [isModalOpen, setIsModalOpen] = useState(false);
 
   const router = useRouter();
@@ -52,7 +54,7 @@ const ConversationList: React.FC<ConversationListProps> = ({
       setItems((current) =>
         current.some((item) => item.id === conversation.id)
           ? current
-          : [conversation, ...current]
+          : [conversation, ...current],
       );
     },
     "conversation:update": (update: ConversationUpdate) => {
@@ -67,6 +69,19 @@ const ConversationList: React.FC<ConversationListProps> = ({
     },
   });
 
+  const search = query.trim().toLowerCase();
+  const visible = items.filter(
+    (item) =>
+      !search ||
+      [
+        item.name,
+        item.messages[0]?.body,
+        ...item.users
+          .filter((user) => user.id !== currentUser.id)
+          .map((user) => user.name),
+      ].some((text) => text?.toLowerCase().includes(search)),
+  );
+
   return (
     <>
       <GroupChatModal
@@ -74,60 +89,31 @@ const ConversationList: React.FC<ConversationListProps> = ({
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
       />
-      <aside
-        className={clsx(
-          `
-        fixed
-        inset-y-0
-        pb-20
-        lg:pb-0
-        lg:left-20
-        lg:w-80
-        lg:block
-        overflow-y-auto
-        border-r
-        border-gray-200
-    `,
-          isOpen ? "hidden" : "block w-full left-0"
-        )}
+      <ListPanel
+        title="Chats"
+        isHidden={isOpen}
+        search={{ value: query, onChange: setQuery, label: "Search chats" }}
+        action={
+          <IconButton label="New group" onClick={() => setIsModalOpen(true)}>
+            <HiUserPlus size={22} />
+          </IconButton>
+        }
       >
-        <div className="px-5">
-          <div className="flex justify-between mb-4 pt-4">
-            <div
-              className="
-          text-2xl
-          font-bold
-          text-neutral-800
-          "
-            >
-              Messages
-            </div>
-            <div
-              onClick={() => {
-                setIsModalOpen(true);
-              }}
-              className="
-          rounded-full
-          p-2
-          bg-gray-100
-          text-gray-600
-          cursor-pointer
-          hover:opacity-75
-          transition
-          "
-            >
-              <MdOutlineGroupAdd size={20} />
-            </div>
-          </div>
-          {items.map((item) => (
-            <ConversationBox
-              key={item.id}
-              data={item}
-              selected={conversationId === item.id}
-            />
-          ))}
-        </div>
-      </aside>
+        {visible.map((item) => (
+          <ConversationBox
+            key={item.id}
+            data={item}
+            selected={conversationId === item.id}
+          />
+        ))}
+        {!visible.length && (
+          <p className="px-4 py-3 text-dim">
+            {search
+              ? "No chats match that."
+              : "No chats yet. Open People to start one."}
+          </p>
+        )}
+      </ListPanel>
     </>
   );
 };

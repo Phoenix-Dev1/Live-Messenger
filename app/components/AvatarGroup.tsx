@@ -1,50 +1,27 @@
 "use client";
 
+import { useCurrentUser } from "@/app/context/CurrentUserContext";
 import { PublicUser } from "@/app/types";
-import Image from "next/image";
 
-import { avatarSrc } from "../libs/images";
+import Avatar from "./Avatar";
 
-interface AvatarGroupProps {
-  users?: PublicUser[];
-}
-
-const AvatarGroup: React.FC<AvatarGroupProps> = ({ users = [] }) => {
-  const slicedUsers = users.slice(0, 3);
-
-  const positionMap = {
-    0: "top-0 left-[12px]",
-    1: "bottom-0",
-    2: "bottom-0 right-0",
-  };
+/** Two overlapping faces for a group chat. */
+const AvatarGroup = ({ users }: { users: PublicUser[] }) => {
+  const currentUser = useCurrentUser();
+  const others = users.filter((user) => user.id !== currentUser.id);
 
   return (
-    <div
-      className="
-        relative
-        h-11
-        w-11
-      "
-    >
-      {slicedUsers.map((user, index) => (
+    <div className="relative shrink-0 w-[46px] h-[46px]">
+      {others.slice(0, 2).map((user, i) => (
         <div
           key={user.id}
-          className={`
-            absolute
-            inline-block
-            rounded-full
-            overflow-hidden
-            h-[21px]
-            w-[21px]
-            ${positionMap[index as keyof typeof positionMap]}
-          `}
+          className={
+            i
+              ? "absolute right-0 bottom-0 rounded-xl ring-2 ring-panel"
+              : "absolute left-0 top-0"
+          }
         >
-          <Image
-            alt="Avatar"
-            fill
-            sizes="21px"
-            src={avatarSrc(user.image)}
-          />
+          <Avatar user={user} size="sm" showStatus={false} />
         </div>
       ))}
     </div>

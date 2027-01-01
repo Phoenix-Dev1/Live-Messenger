@@ -1,85 +1,52 @@
 "use client";
 
-import Avatar from "@/app/components/Avatar";
-import LoadingModal from "@/app/components/LoadingModal";
-import { PublicUser } from "@/app/types";
+import { useState } from "react";
 import axios from "axios";
 import { useRouter } from "next/navigation";
-import { useCallback, useState } from "react";
 import { toast } from "react-hot-toast";
 
-interface UserBoxProps {
-  data: PublicUser;
-}
+import Avatar from "@/app/components/Avatar";
+import LoadingModal from "@/app/components/LoadingModal";
+import { useIsActive } from "@/app/hooks/useActiveList";
+import { PublicUser } from "@/app/types";
 
-const UserBox: React.FC<UserBoxProps> = ({ data }) => {
+const UserBox = ({ data }: { data: PublicUser }) => {
   const router = useRouter();
+  const isActive = useIsActive(data.id);
   const [isLoading, setIsLoading] = useState(false);
 
-  const handleClick = useCallback(() => {
+  const openChat = async () => {
     setIsLoading(true);
-
-    axios
-      .post("/api/conversations", {
+    try {
+      const response = await axios.post("/api/conversations", {
         userId: data.id,
-      })
-      .then((response) => {
-        // The spinner stays until the chat replaces this page.
-        router.push(`/conversations/${response.data.id}`);
-      })
-      .catch(() => {
-        toast.error("Couldn't open this chat");
-        setIsLoading(false);
       });
-  }, [data, router]);
+      // The spinner stays until the chat replaces this page.
+      router.push(`/conversations/${response.data.id}`);
+    } catch {
+      toast.error("Couldn't open this chat");
+      setIsLoading(false);
+    }
+  };
 
   return (
     <>
       {isLoading && <LoadingModal />}
-      <div
-        onClick={handleClick}
-        className="
-          w-full
-          relative
-          flex
-          items-center
-          space-x-4
-          bg-white
-          p-3
-          border
-          border-transparent
-          hover:border-ash-200
-          hover:shadow-sm
-          rounded-xl
-          transition-all
-          duration-200
-          cursor-pointer
-        "
+      <button
+        type="button"
+        onClick={openChat}
+        className="w-full flex items-center gap-3 px-3 py-2.5 rounded-2xl text-start hover:bg-hover transition"
       >
         <Avatar user={data} />
-        <div className="min-w-0 flex-1">
-          <div className="focus:outline-none">
-            <div
-              className="
-         flex
-         justify-between
-         items-center
-         mb-1
-         "
-            >
-              <p
-                className="
-                text-sm
-                font-medium
-                text-gray-900
-                "
-              >
-                {data.name}
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
+        <span className="min-w-0">
+          <span className="block font-semibold truncate">
+            {data.name || "Unnamed"}
+          </span>
+          <span className="block text-sm text-dim">
+            {isActive ? "Online" : "Offline"}
+          </span>
+        </span>
+      </button>
     </>
   );
 };

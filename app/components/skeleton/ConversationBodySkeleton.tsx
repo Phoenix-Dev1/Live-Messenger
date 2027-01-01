@@ -1,68 +1,26 @@
-/**
- * ConversationBodySkeleton
- *
- * Drop-in loading skeleton for an open conversation's main content area.
- * Mimics the Header + scrollable message bubbles + input bar layout.
- */
-
-import { SkeletonAvatar, SkeletonText, SkeletonBlock } from "@/app/components/skeleton/Skeleton";
 import clsx from "clsx";
 
-// A single message bubble — alternating sides to mimic real chat
-const SkeletonBubble = ({ align = "left" }: { align?: "left" | "right" }) => (
-  <div
-    className={clsx(
-      "flex items-end gap-2",
-      align === "right" && "flex-row-reverse"
-    )}
-    aria-hidden
-  >
-    {align === "left" && <SkeletonAvatar size={32} />}
-    <div
-      className={clsx(
-        "space-y-1 max-w-[60%]",
-        align === "right" && "items-end flex flex-col"
-      )}
-    >
-      <SkeletonBlock
-        h={38}
-        w={align === "right" ? 180 : 220}
-        className="rounded-2xl"
-      />
-    </div>
-  </div>
-);
+const BUBBLES = ["w-52", "w-40 self-end", "w-64", "w-36", "w-56 self-end"];
 
 const ConversationBodySkeleton = () => (
-  <div className="lg:pl-80 h-full" aria-hidden>
-    <div className="h-full flex flex-col">
-
-      {/* ── Header skeleton ───────────────────────────────── */}
-      <div className="flex items-center gap-3 px-4 py-4 border-b border-ash-200 bg-white/80 backdrop-blur-xl shadow-sm">
-        <SkeletonAvatar size={40} />
-        <div className="flex-1 space-y-1.5">
-          <SkeletonText width="30%" height={14} />
-          <SkeletonText width="18%" height={11} />
-        </div>
+  <div className="lg:pl-list h-full" aria-hidden="true">
+    <div className="h-full flex flex-col bg-chat">
+      <div className="h-[72px] shrink-0 flex items-center gap-3 px-5 border-b border-line">
+        <div className="w-[46px] h-[46px] rounded-2xl bg-field animate-shimmer" />
+        <div className="h-4 w-32 rounded-full bg-field animate-shimmer" />
       </div>
-
-      {/* ── Message bubbles skeleton ──────────────────────── */}
-      <div className="flex-1 overflow-hidden px-4 py-6 space-y-4 bg-slate-50">
-        <SkeletonBubble align="left" />
-        <SkeletonBubble align="right" />
-        <SkeletonBubble align="left" />
-        <SkeletonBubble align="left" />
-        <SkeletonBubble align="right" />
-        <SkeletonBubble align="right" />
-        <SkeletonBubble align="left" />
+      <div className="flex-1 flex flex-col justify-end gap-3 px-4 md:px-12 pb-4">
+        {BUBBLES.map((className) => (
+          <div
+            key={className}
+            className={clsx(
+              "h-11 rounded-[20px] bg-bubble animate-shimmer",
+              className
+            )}
+          />
+        ))}
       </div>
-
-      {/* ── Input bar skeleton ────────────────────────────── */}
-      <div className="flex items-center gap-3 px-4 py-4 border-t border-ash-200 bg-white">
-        <SkeletonBlock h={40} className="flex-1 rounded-full" />
-        <SkeletonBlock h={40} w={40} className="rounded-full shrink-0" />
-      </div>
-
+      <div className="h-14 mx-3 md:mx-10 mb-4 rounded-[28px] bg-field animate-shimmer" />
     </div>
   </div>
 );

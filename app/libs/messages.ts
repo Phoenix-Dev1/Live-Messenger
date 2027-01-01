@@ -1,3 +1,5 @@
+import { isSameDay as sameDay } from "date-fns";
+
 import { FullMessageType } from "@/app/types";
 
 const time = (message: FullMessageType) =>
@@ -62,3 +64,19 @@ export const syncLatestPage = (
     replacesHistory: !page.hasMore || !overlaps,
   };
 };
+
+type Maybe = FullMessageType | undefined;
+
+export const isSameDay = (a: Maybe, b: Maybe) =>
+  !!a && !!b && sameDay(new Date(a.createdAt), new Date(b.createdAt));
+
+const GROUP_GAP = 5 * 60 * 1000;
+
+/** Messages a person sent shortly after each other are shown as one group. */
+export const isSameGroup = (a: Maybe, b: Maybe) =>
+  !!a &&
+  !!b &&
+  a.senderId === b.senderId &&
+  !a.isSystem &&
+  !b.isSystem &&
+  time(b) - time(a) < GROUP_GAP;

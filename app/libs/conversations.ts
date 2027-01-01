@@ -1,4 +1,8 @@
-import { ConversationUpdate, FullConversationType } from "@/app/types";
+import {
+  ConversationUpdate,
+  FullConversationType,
+  FullMessageType,
+} from "@/app/types";
 
 const time = (date: Date | string) => new Date(date).getTime();
 
@@ -31,3 +35,16 @@ export const applyUpdate = (
       };
     })
     .sort((a, b) => time(b.lastMessageAt) - time(a.lastMessageAt));
+
+/** One line for the chat list. */
+export const previewText = (
+  message: FullMessageType | undefined,
+  currentUserId: string
+) => {
+  if (!message) return "New chat";
+
+  const text = message.image ? "Photo" : message.body ?? "";
+  return message.senderId === currentUserId && !message.isSystem
+    ? `You: ${text}`
+    : text;
+};

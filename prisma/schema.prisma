@@ -73,7 +73,8 @@ model Message {
     image String?
     createdAt DateTime @default(now())
     updatedAt DateTime @updatedAt
-
+    editedAt DateTime?
+    likedIds String[] @db.ObjectId
 
     seenIds String[] @db.ObjectId
     seen User[] @relation("Seen", fields: [seenIds],references: [id])

@@ -60,88 +60,30 @@ const GroupChatModal: React.FC<GroupChatModalProps> = ({
   };
 
   return (
-    <Modal isOpen={isOpen} onClose={onClose}>
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="space-y-12">
-          <div className="border-b border-gray-900/10 pb-12">
-            <h2
-              className="
-                text-base
-                font-semibold
-                leading-7
-                text-gray-900
-                "
-            >
-              Create a group chat
-            </h2>
-            <p
-              className="
-            mt-1
-            text-sm
-            leading-6
-            text-gray-600
-            "
-            >
-              Add a name and at least two people.
-            </p>
-            <div
-              className="
-            mt-10
-            flex
-            flex-col
-            gap-y-8
-            "
-            >
-              <Input
-                register={register}
-                label="Name"
-                id="name"
-                disabled={isLoading}
-                required
-                errors={errors}
-              />
-              <Select
-                disabled={isLoading}
-                label="members"
-                options={users.map((user) => ({
-                  value: user.id,
-                  label: user.name || "Unknown User",
-                }))}
-
-                onChange={(value) =>
-                  setValue("members", value, {
-                    shouldValidate: true,
-                  })
-                }
-                value={members}
-              />
-            </div>
-          </div>
-        </div>
-        <div
-          className="
-            mt-6
-            flex
-            flex-col
-            items-center
-            justify-center
-            sm:flex-row
-            sm:justify-end
-            gap-3
-          "
-        >
-          <Button
-            disabled={isLoading}
-            onClick={onClose}
-            type="button"
-            secondary
-          >
-            Cancel
-          </Button>
-          <Button disabled={isLoading || !canCreate} type="submit">
-            Create
-          </Button>
-        </div>
+    <Modal isOpen={isOpen} onClose={onClose} title="New group">
+      <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+        <Input
+          register={register}
+          label="Group name"
+          id="name"
+          autoComplete="off"
+          disabled={isLoading}
+          required
+          errors={errors}
+        />
+        <Select
+          disabled={isLoading}
+          label="People (at least two)"
+          options={users.map((user) => ({
+            value: user.id,
+            label: user.name || "Unnamed",
+          }))}
+          onChange={(value) => setValue("members", value)}
+          value={members}
+        />
+        <Button fullWidth disabled={isLoading || !canCreate} type="submit">
+          Create group
+        </Button>
       </form>
     </Modal>
   );

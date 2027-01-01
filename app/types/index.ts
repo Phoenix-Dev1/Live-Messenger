@@ -14,9 +14,9 @@ export type MessageType = Prisma.MessageGetPayload<{
 }>;
 
 /** A message in the browser: dates may be ISO strings after travelling as JSON. */
-export type FullMessageType = Omit<MessageType, "createdAt" | "updatedAt"> & {
+export type FullMessageType = Omit<MessageType, "createdAt" | "editedAt"> & {
   createdAt: Date | string;
-  updatedAt: Date | string;
+  editedAt: Date | string | null;
   temporaryId?: string;
   status?: "sending" | "failed";
 };

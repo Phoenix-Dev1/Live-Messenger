@@ -1,94 +1,62 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import { FieldErrors, FieldValues, UseFormRegister } from "react-hook-form";
+import { FieldValues, UseFormRegister } from "react-hook-form";
 
 import { MAX_MESSAGE_LENGTH } from "@/app/libs/limits";
 
 interface MessageInputProps {
-  placeholder?: string;
   id: string;
-  type?: string;
-  required?: boolean;
   register: UseFormRegister<FieldValues>;
-  errors: FieldErrors;
-  value?: string;
+  value: string;
+  onType: () => void;
 }
 
+const MAX_HEIGHT = 150;
+
 const MessageInput: React.FC<MessageInputProps> = ({
-  placeholder,
   id,
-  required,
   register,
   value,
+  onType,
 }) => {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const { ref, onChange, ...rest } = register(id);
 
-  const { ref, onChange, ...rest } = register(id, { required });
-
-  const adjustHeight = () => {
-    const textarea = textareaRef.current;
-    if (textarea) {
-      textarea.style.height = "inherit";
-      const computed = window.getComputedStyle(textarea);
-      const height = textarea.scrollHeight + 
-                     parseInt(computed.getPropertyValue("border-top-width")) + 
-                     parseInt(computed.getPropertyValue("border-bottom-width"));
-      
-      textarea.style.height = `${Math.min(height, 150)}px`;
-    }
-  };
-
+  // Grows with the text.
   useEffect(() => {
-    adjustHeight();
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${Math.min(textarea.scrollHeight, MAX_HEIGHT)}px`;
   }, [value]);
 
   return (
-    <div className="relative w-full">
-      <textarea
-        dir="auto"
-        id={id}
-        {...rest}
-        onChange={(e) => {
-          onChange(e);
-          adjustHeight();
-        }}
-        ref={(e) => {
-          ref(e);
-          textareaRef.current = e;
-        }}
-        placeholder={placeholder}
-        maxLength={MAX_MESSAGE_LENGTH}
-        rows={1}
-        className="
-          text-black
-          font-light
-          py-2.5
-          px-4
-          bg-neutral-100
-          w-full
-          rounded-3xl
-          focus:outline-none
-          resize-none
-          overflow-y-auto
-          max-h-[150px]
-          leading-normal
-          transition-all
-          block
-        "
-        onKeyDown={(e) => {
-          // While an IME is composing, Enter picks a word instead of sending.
-          if (
-            e.key === "Enter" &&
-            !e.shiftKey &&
-            !e.nativeEvent.isComposing
-          ) {
-            e.preventDefault();
-            e.currentTarget.form?.requestSubmit();
-          }
-        }}
-      />
-    </div>
+    <textarea
+      id={id}
+      dir="auto"
+      rows={1}
+      maxLength={MAX_MESSAGE_LENGTH}
+      placeholder="Write a message"
+      aria-label="Write a message"
+      {...rest}
+      ref={(element) => {
+        ref(element);
+        textareaRef.current = element;
+      }}
+      onChange={(e) => {
+        onChange(e);
+        if (e.target.value.trim()) onType();
+      }}
+      onKeyDown={(e) => {
+        // While an IME is composing, Enter picks a word instead of sending.
+        if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+          e.preventDefault();
+          e.currentTarget.form?.requestSubmit();
+        }
+      }}
+      className="block flex-1 min-w-0 bg-transparent px-2 py-2.5 text-base leading-6 resize-none outline-none placeholder:text-dim"
+    />
   );
 };
 

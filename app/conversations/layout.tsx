@@ -13,10 +13,8 @@ export default async function ConversationsLayout({
 
   return (
     <Sidebar>
-      <div className="h-full">
-        <ConversationList users={users} initialItems={conversations} />
-        {children}
-      </div>
+      <ConversationList users={users} initialItems={conversations} />
+      {children}
     </Sidebar>
   );
 }
